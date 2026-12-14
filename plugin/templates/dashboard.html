@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Coach · Dashboard</title>
+<meta name="claude:search" content="A private training dashboard. It shows a coach's view, gauges for recovery and goal progress, and charts of training volume, load and recovery. Calm blue on white, with a dark mode.">
+<style>
+{{{css}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+<p class="date">{{date}}</p>
+<nav aria-label="Pages">{{{nav}}}</nav>
+</header>
+
+<main>
+{{{banner}}}
+<section class="card hero" aria-labelledby="say">
+<div class="say">
+<p class="who">Your coach</p>
+<h1 id="say">{{coach_view}}</h1>
+</div>
+{{{next_action}}}
+</section>
+
+<h2>{{body_title}}</h2>
+{{{body}}}
+
+<h2>Goal</h2>
+{{{goal}}}{{{readiness}}}
+
+<h2>Trends</h2>
+{{{charts}}}
+
+<details class="more">
+<summary>More numbers</summary>
+{{{tiles}}}
+</details>
+
+{{{setup}}}
+
+<p class="foot">Body gauges compare with your own last 28 days. Heart rate from the wrist in water is a guide only.</p>
+</main>
+</div>
+</body>
+</html>

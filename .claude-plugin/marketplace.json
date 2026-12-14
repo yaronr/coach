@@ -1,0 +1,7 @@
+{
+  "name": "swim-coach-dev",
+  "owner": { "name": "SwimAnalysis" },
+  "plugins": [
+    { "name": "coach", "source": "./plugin", "description": "AI coach: local training data, coaching skills and pages" }
+  ]
+}

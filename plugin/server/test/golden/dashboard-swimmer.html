@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Coach · Dashboard</title>
+<meta name="claude:search" content="A private training dashboard. It shows a coach's view, gauges for recovery and goal progress, and charts of training volume, load and recovery. Calm blue on white, with a dark mode.">
+<style>
+:root{color-scheme:light dark;
+--bg:#F5F7F9;--card:#FFFFFF;--ink:#0F1E28;--muted:#586973;--line:#E2E8EC;--accent:#0B5F8A;--accent-ink:#FFFFFF;--ch-2:#9A5200;
+--band:#D8E8F1;--ok:#17703C;--ok-bg:#E3F4EA;--watch:#8A4A00;--watch-bg:#FCEFD9;--up:#0B5F8A;--up-bg:#E1EEF5;--trk:#E6ECF0}
+@media (prefers-color-scheme:dark){:root{
+--bg:#0D1820;--card:#15242E;--ink:#E9F0F4;--muted:#9FB1BC;--line:#243746;--accent:#3D97C9;--accent-ink:#06131B;--ch-2:#C4801F;
+--band:#1F3B4D;--ok:#7FDCA3;--ok-bg:#123A26;--watch:#FFC66B;--watch-bg:#3F2A07;--up:#8CC8EA;--up-bg:#173347;--trk:#22343F}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
+.wrap{max-width:64rem;margin:0 auto;padding:0 1rem 3rem}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+a{color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:6px}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 1rem;padding:.75rem 0}
+.top nav{min-width:0;max-width:100%}
+.top .date{color:var(--muted);font-size:.9rem;margin:0;white-space:nowrap}
+.nav{display:flex;gap:.25rem;list-style:none;margin:0;padding:0;overflow-x:auto}
+.nav a{display:block;min-height:44px;padding:.65rem .7rem;border-radius:10px;text-decoration:none;color:var(--muted);font-weight:600;font-size:.9rem;white-space:nowrap}
+.nav a[aria-current]{color:var(--ink);background:var(--card)}
+h1,h2,h3,p{margin:0}
+h2{font-size:1.05rem;margin:2rem 0 .75rem;display:flex;align-items:baseline;gap:.6rem;flex-wrap:wrap}
+h2 small{font-weight:500;color:var(--muted);font-size:.9rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1rem}
+.hero{display:grid;gap:1rem;padding:1.25rem}
+.hero h1{font:600 1.45rem/1.3 ui-serif,Georgia,"Times New Roman",serif;text-wrap:balance}
+.hero .who{color:var(--muted);font-size:.85rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.btn{display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:56px;padding:.75rem 1rem;border-radius:12px;background:var(--accent);color:var(--accent-ink);text-decoration:none;font-weight:700}
+.btn span{font-weight:500;opacity:.9}
+.strip{display:grid;grid-template-columns:repeat(7,1fr);list-style:none;margin:0;padding:0;text-align:center}
+.strip .d{display:block;color:var(--muted);font-size:.8rem;font-weight:600}
+.strip svg{width:26px;height:26px;margin:.2rem auto;display:block}
+.strip .f{fill:var(--accent)}.strip .r{fill:none;stroke:var(--accent);stroke-width:2}.strip .ck{fill:none;stroke:var(--accent-ink);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.strip .d2,.strip path.d{stroke:var(--muted);stroke-width:2;stroke-linecap:round}
+.strip .km{display:block;font-size:.8rem;color:var(--muted)}
+.strip .today .d,.strip .today .km{color:var(--ink);font-weight:700}
+.grid3{display:grid;gap:.5rem;grid-template-columns:repeat(3,minmax(0,1fr))}
+.grid2{display:grid;gap:.75rem;grid-template-columns:minmax(0,1fr)}
+.stat{display:grid;justify-items:center;align-content:start;gap:.35rem;text-align:center;padding:.75rem .4rem}
+.goalcard h3{font-size:1rem!important;color:var(--ink)!important}.gnum{font-size:2.2rem;line-height:1.05;font-weight:700;font-variant-numeric:tabular-nums}.grid1{display:grid}
+.stat h3,.chart h3{font-size:.85rem;font-weight:600;color:var(--muted)}
+.g{width:100%;max-width:11rem}
+.g path{fill:none;stroke-width:9;stroke-linecap:round}
+.trk{stroke:var(--trk)}.band{stroke:var(--band)}.val{stroke:var(--accent)}
+.mk{fill:var(--accent);stroke:var(--card);stroke-width:3}
+.gv{font-size:24px;font-weight:700;fill:var(--ink)}.gv.sm{font-size:19px}.unit{color:var(--muted);font-size:.8rem;margin-top:-.35rem}
+.sp{width:100%;max-width:11rem;height:30px}
+.ln{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.bandf{fill:var(--band)}
+.hint{color:var(--muted);font-size:.8rem}
+.chip{display:inline-flex;align-items:center;gap:.3rem;padding:.15rem .6rem;border-radius:999px;font-size:.8rem;font-weight:700;white-space:nowrap}
+.chip::before{font-size:.7rem}
+.chip.ok{color:var(--ok);background:var(--ok-bg)}.chip.ok::before{content:"●"}
+.chip.low{color:var(--watch);background:var(--watch-bg)}.chip.low::before{content:"▼"}
+.chip.high{color:var(--watch);background:var(--watch-bg)}.chip.high::before{content:"▲"}
+.chip.up{color:var(--up);background:var(--up-bg)}.chip.up::before{content:"▲"}
+.chip.note{color:var(--watch);background:var(--watch-bg)}.chip.note::before{content:"◆"}
+.chart header{display:grid;grid-template-columns:1fr auto;align-items:center;gap:.25rem .75rem;margin-bottom:.5rem}
+.chart .big{grid-column:1/-1}
+.big b{font-size:1.6rem;line-height:1.1}.big span{color:var(--muted);font-size:.85rem}
+.chart svg{display:block;width:100%;height:auto}
+.grid{stroke:var(--line);stroke-width:1}
+.ax{font-size:10px;fill:var(--muted)}.ax.strong{fill:var(--ink);font-weight:700}
+.bar{fill:var(--accent)}.bar.now{fill:var(--accent);opacity:.4}
+.tick{stroke:var(--ch-2);stroke-width:2.5;stroke-linecap:round}
+.goal{stroke:var(--ch-2);stroke-width:2;stroke-dasharray:5 4}
+.dot{fill:var(--accent);stroke:var(--card);stroke-width:2.5}
+.hit{fill:transparent}
+.lg{display:flex;flex-wrap:wrap;gap:.2rem .9rem;color:var(--muted);font-size:.8rem;margin-top:.35rem}
+.key{display:inline-flex;align-items:center;gap:.35rem}
+.key i{display:inline-block;width:14px;height:10px;border-radius:3px}
+.k-bar{background:var(--accent)}.k-now{background:var(--accent);opacity:.4}.k-band{background:var(--band)}
+.k-tick,.k-line,.k-goal{height:0!important;border-radius:0!important;border-top:2.5px solid var(--ch-2)}
+.k-line{border-color:var(--accent)}.k-goal{border-top-style:dashed}
+details{margin-top:.5rem}
+summary{cursor:pointer;color:var(--muted);font-size:.8rem;font-weight:600;min-height:44px;display:flex;align-items:center;gap:.4rem;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"+";font-weight:700}
+details[open]>summary::before{content:"–"}
+table{width:100%;border-collapse:collapse;font-size:.85rem}
+th,td{text-align:left;padding:.3rem .5rem;border-top:1px solid var(--line)}
+th{color:var(--muted);font-weight:600}
+.more>summary{font-size:1.05rem;color:var(--ink);font-weight:700;margin-top:1.25rem}
+.tiles{display:grid;gap:.75rem;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr))}
+.tile{display:grid;gap:.15rem}
+.tile b{font-size:1.35rem}
+.tile span{color:var(--muted);font-size:.8rem}
+.mix{display:flex;height:12px;border-radius:6px;overflow:hidden;gap:2px;margin:.4rem 0}
+.mix i{background:var(--accent)}.mix i:nth-child(2){opacity:.6}.mix i:nth-child(3){opacity:.3}
+.foot{color:var(--muted);font-size:.8rem;margin-top:2rem}
+@media (min-width:44rem){.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}.grid3{gap:.75rem}.stat{padding:1rem}}
+.prog{display:block;width:100%;height:.5rem}.prog .pt{fill:var(--trk)}.prog .pf{fill:var(--accent)}
+.next{font-weight:700;margin:.5rem 0 0}
+.rows{margin:0;display:grid}
+.rows>div{display:flex;align-items:center;justify-content:space-between;gap:.75rem;min-height:44px;padding:.3rem 0;border-top:1px solid var(--line)}
+.rows>div:first-child{border-top:0}
+.rows dt{color:var(--muted);font-size:.9rem}
+.rows dd{margin:0;font-weight:700;text-align:right}
+.rows small{display:block;font-weight:500;color:var(--muted);font-size:.8rem}
+.info ul{margin:0 0 .5rem;padding-left:1.1rem}
+.info h3{font-size:.85rem;font-weight:600;color:var(--muted);margin-bottom:.25rem}
+@media (min-width:48rem){.hero{grid-template-columns:1.4fr 1fr;align-items:center}.hero .say{grid-row:span 2}}
+.nav span{display:block;min-height:44px;padding:.65rem .7rem;color:var(--muted);font-weight:600;font-size:.9rem;white-space:nowrap}
+.nav span[aria-current]{color:var(--ink);background:var(--card);border-radius:10px}
+.banner{background:var(--watch-bg);color:var(--watch);border-radius:12px;padding:.6rem .9rem;font-weight:700;font-size:.9rem;margin:0 0 1rem}
+.banner::before{content:"▲ "}
+.banner.sync{background:var(--accent);color:#fff}.banner.sync::before{content:"↻ "}
+.empty{align-content:center;min-height:6rem}
+.stat .chip{justify-content:center;text-align:center;max-width:100%}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+<p class="date">As of Wed 14 Apr 07:00</p>
+<nav aria-label="Pages"><ul class="nav"><li><span aria-current="page">Today</span></li><li><span>Last swim</span></li><li><span>Me</span></li></ul></nav>
+</header>
+
+<main>
+
+<section class="card hero" aria-labelledby="say">
+<div class="say">
+<p class="who">Your coach</p>
+<h1 id="say">Recovery is steady. Keep the easy swims easy.</h1>
+</div>
+<p class="btn">Next: connect Garmin</p>
+</section>
+
+<h2>Body today</h2>
+<div class="grid3"><article class="card stat"><h3>HRV</h3><svg class="g" viewBox="0 0 120 66" role="img" aria-label="HRV 52 ms, below your normal 56 to 59"><path class="trk" d="M14.0 58.0 A46 46 0 0 1 106.0 58.0"/><path class="band" d="M71.0 13.3 A46 46 0 0 1 97.9 31.9"/><circle class="mk" cx="29.5" cy="23.6" r="6.5"/><text class="gv" x="60" y="56" text-anchor="middle">52</text></svg><p class="unit">ms</p><span class="chip low">Low</span><svg class="sp" viewBox="0 0 120 30" preserveAspectRatio="none" aria-hidden="true"><rect class="bandf" x="0" width="120" y="7.6" height="5.5" rx="2"/><polyline class="ln" points="3.0,7.6 7.2,5.8 11.4,13.2"/><polyline class="ln" points="19.9,9.5 24.1,7.6 28.3,5.8 32.6,13.2 36.8,11.3 41.0,9.5 45.2,7.6 49.4,5.8"/><polyline class="ln" points="57.9,11.3 62.1,9.5 66.3,7.6 70.6,5.8 74.8,13.2 79.0,11.3 83.2,9.5 87.4,7.6"/><polyline class="ln" points="95.9,13.2 100.1,11.3 104.3,24.2 108.6,22.4 112.8,20.5"/></svg><p class="hint">Normal 56–59 · 25 days</p></article><article class="card stat"><h3>Resting HR</h3><svg class="g" viewBox="0 0 120 66" role="img" aria-label="Resting HR 51 bpm, inside your normal 48 to 51"><path class="trk" d="M14.0 58.0 A46 46 0 0 1 106.0 58.0"/><path class="band" d="M17.0 41.7 A46 46 0 0 1 71.0 13.3"/><circle class="mk" cx="71.0" cy="13.3" r="6.5"/><text class="gv" x="60" y="56" text-anchor="middle">51</text></svg><p class="unit">bpm</p><span class="chip ok">Normal</span><svg class="sp" viewBox="0 0 120 30" preserveAspectRatio="none" aria-hidden="true"><rect class="bandf" x="0" width="120" y="13.2" height="11.1" rx="2"/><polyline class="ln" points="3.0,16.8 7.2,20.5 11.4,24.2"/><polyline class="ln" points="19.9,16.8 24.1,20.5 28.3,24.2 32.6,13.2 36.8,16.8 41.0,20.5 45.2,24.2 49.4,13.2"/><polyline class="ln" points="57.9,20.5 62.1,24.2 66.3,13.2 70.6,16.8 74.8,20.5 79.0,24.2 83.2,13.2 87.4,16.8"/><polyline class="ln" points="95.9,24.2 100.1,13.2 104.3,5.8 108.6,9.5 112.8,13.2"/></svg><p class="hint">Normal 48–51 · 25 days</p></article><article class="card stat"><h3>Sleep</h3><svg class="g" viewBox="0 0 120 66" role="img" aria-label="Sleep 6.8 hours, below your normal 6.9 to 7.1"><path class="trk" d="M14.0 58.0 A46 46 0 0 1 106.0 58.0"/><path class="band" d="M29.5 23.6 A46 46 0 0 1 86.1 20.1"/><circle class="mk" cx="17.0" cy="41.7" r="6.5"/><text class="gv" x="60" y="56" text-anchor="middle">6.8</text></svg><p class="unit">hours</p><span class="chip low">Low</span><svg class="sp" viewBox="0 0 120 30" preserveAspectRatio="none" aria-hidden="true"><rect class="bandf" x="0" width="120" y="10.4" height="10.2" rx="2"/><polyline class="ln" points="3.0,19.6 7.2,24.2 11.4,5.8"/><polyline class="ln" points="19.9,15.0 24.1,19.6 28.3,24.2 32.6,5.8 36.8,10.4 41.0,15.0 45.2,19.6 49.4,24.2"/><polyline class="ln" points="57.9,10.4 62.1,15.0 66.3,19.6 70.6,24.2 74.8,5.8 79.0,10.4 83.2,15.0 87.4,19.6"/><polyline class="ln" points="95.9,5.8 100.1,10.4 104.3,15.0 108.6,19.6 112.8,24.2"/></svg><p class="hint">Normal 6.9–7.1 · 25 days</p></article></div>
+
+<h2>Goal</h2>
+<article class="card stat empty"><h3>No goal yet</h3><p class="hint">Tell your coach your goal</p></article>
+
+<h2>Trends</h2>
+<div class="grid2"><article class="card chart"><header><h3 id="c-vol">Weekly distance</h3><span class="chip up">+7 km in 10 weeks</span><p class="big"><b>15.2</b> <span>km last week</span></p></header><svg viewBox="0 0 320 150" role="img" aria-labelledby="c-vol"><line class="grid" x1="8" x2="276" y1="128.0" y2="128.0"/><text class="ax" x="282" y="131.5">0</text><line class="grid" x1="8" x2="276" y1="69.0" y2="69.0"/><text class="ax" x="282" y="72.5">10</text><line class="grid" x1="8" x2="276" y1="10.0" y2="10.0"/><text class="ax" x="282" y="13.5">20</text><path class="bar" d="M11.0 128.0 V82.6 q0 -3 3 -3 h8 q3 0 3 3 V128.0 Z"><title>Week of 25 Jan: 8.2 km</title></path><path class="bar" d="M33.5 128.0 V78.5 q0 -3 3 -3 h8 q3 0 3 3 V128.0 Z"><title>Week of 1 Feb: 8.9 km</title></path><path class="bar" d="M56.1 128.0 V74.4 q0 -3 3 -3 h8 q3 0 3 3 V128.0 Z"><title>Week of 8 Feb: 9.6 km</title></path><path class="bar" d="M78.6 128.0 V70.2 q0 -3 3 -3 h8 q3 0 3 3 V128.0 Z"><title>Week of 15 Feb: 10.3 km</title></path><path class="bar" d="M101.2 128.0 V66.1 q0 -3 3 -3 h8 q3 0 3 3 V128.0 Z"><title>Week of 22 Feb: 11 km</title></path><path class="bar" d="M123.7 128.0 V62.0 q0 -3 3 -3 h8 q3 0 3 3 V128.0 Z"><title>Week of 1 Mar: 11.7 km</title></path><path class="bar" d="M146.3 128.0 V57.8 q0 -3 3 -3 h8 q3 0 3 3 V128.0 Z"><title>Week of 8 Mar: 12.4 km</title></path><path class="bar" d="M168.8 128.0 V53.7 q0 -3 3 -3 h8 q3 0 3 3 V128.0 Z"><title>Week of 15 Mar: 13.1 km</title></path><path class="bar" d="M191.4 128.0 V49.6 q0 -3 3 -3 h8 q3 0 3 3 V128.0 Z"><title>Week of 22 Mar: 13.8 km</title></path><path class="bar" d="M213.9 128.0 V45.5 q0 -3 3 -3 h8 q3 0 3 3 V128.0 Z"><title>Week of 29 Mar: 14.5 km</title></path><path class="bar" d="M236.5 128.0 V41.3 q0 -3 3 -3 h8 q3 0 3 3 V128.0 Z"><title>Week of 5 Apr: 15.2 km</title></path><path class="bar now" d="M259.0 128.0 V116.8 q0 -3 3 -3 h8 q3 0 3 3 V128.0 Z"><title>Week of 12 Apr: 2.4 km</title></path><text class="ax" x="18.0" y="145" text-anchor="middle">25 Jan</text><text class="ax" x="108.2" y="145" text-anchor="middle">22 Feb</text><text class="ax" x="198.4" y="145" text-anchor="middle">22 Mar</text><text class="ax" x="266.0" y="145" text-anchor="middle">Now</text></svg><p class="lg"><span class="key"><i class="k-bar"></i>Swum</span><span class="key"><i class="k-now"></i>This week so far</span></p><details class="tbl"><summary>Numbers</summary><table><thead><tr><th scope="col">Week</th><th scope="col">Swum km</th></tr></thead><tbody><tr><td>25 Jan</td><td>8.2</td></tr><tr><td>1 Feb</td><td>8.9</td></tr><tr><td>8 Feb</td><td>9.6</td></tr><tr><td>15 Feb</td><td>10.3</td></tr><tr><td>22 Feb</td><td>11</td></tr><tr><td>1 Mar</td><td>11.7</td></tr><tr><td>8 Mar</td><td>12.4</td></tr><tr><td>15 Mar</td><td>13.1</td></tr><tr><td>22 Mar</td><td>13.8</td></tr><tr><td>29 Mar</td><td>14.5</td></tr><tr><td>5 Apr</td><td>15.2</td></tr><tr><td>12 Apr</td><td>2.4</td></tr></tbody></table></details></article><article class="card chart"><header><h3 id="c-long">Longest swim</h3><span class="chip up">+2 h 00 in 3 months</span><p class="big"><b>3 h 42</b> <span>in Apr</span></p></header><svg viewBox="0 0 320 150" role="img" aria-labelledby="c-long"><line class="grid" x1="8" x2="276" y1="128.0" y2="128.0"/><text class="ax" x="282" y="131.5">0 h</text><line class="grid" x1="8" x2="276" y1="69.0" y2="69.0"/><text class="ax" x="282" y="72.5">3 h</text><line class="grid" x1="8" x2="276" y1="10.0" y2="10.0"/><text class="ax" x="282" y="13.5">6 h</text><polyline class="ln" points="117.2,94.6 166.8,78.8 216.4,63.1 266.0,55.2"/><circle class="hit" cx="117.2" cy="94.6" r="9"><title>Jan: 1.7 h</title></circle><circle class="hit" cx="166.8" cy="78.8" r="9"><title>Feb: 2.5 h</title></circle><circle class="hit" cx="216.4" cy="63.1" r="9"><title>Mar: 3.3 h</title></circle><circle class="hit" cx="266.0" cy="55.2" r="9"><title>Apr: 3.7 h</title></circle><circle class="dot" cx="266.0" cy="55.2" r="4.5"/><text class="ax" x="18.0" y="145" text-anchor="middle">Nov</text><text class="ax" x="67.6" y="145" text-anchor="middle">Dec</text><text class="ax" x="117.2" y="145" text-anchor="middle">Jan</text><text class="ax" x="166.8" y="145" text-anchor="middle">Feb</text><text class="ax" x="216.4" y="145" text-anchor="middle">Mar</text><text class="ax" x="266.0" y="145" text-anchor="middle">Apr</text></svg><p class="lg"><span class="key"><i class="k-line"></i>Longest swim each month</span></p><details class="tbl"><summary>Numbers</summary><table><thead><tr><th scope="col">Month</th><th scope="col">Hours</th></tr></thead><tbody><tr><td>Nov</td><td>–</td></tr><tr><td>Dec</td><td>–</td></tr><tr><td>Jan</td><td>1.7</td></tr><tr><td>Feb</td><td>2.5</td></tr><tr><td>Mar</td><td>3.3</td></tr><tr><td>Apr</td><td>3.7</td></tr></tbody></table></details></article><article class="card chart"><header><h3 id="c-load">Training load</h3><span class="chip low">Low</span><p class="big"><b>−52%</b> <span>below your usual</span></p></header><svg viewBox="0 0 320 150" role="img" aria-labelledby="c-load"><rect class="bandf" x="8" width="268" y="41.5" height="15.7" rx="3"/><line class="grid" x1="8" x2="276" y1="128.0" y2="128.0"/><text class="ax" x="282" y="131.5">0</text><line class="grid" x1="8" x2="276" y1="69.0" y2="69.0"/><text class="ax" x="282" y="72.5">150</text><line class="grid" x1="8" x2="276" y1="10.0" y2="10.0"/><text class="ax" x="282" y="13.5">300</text><polyline class="ln" points="85.6,69.8 108.2,47.4 130.7,45.0 153.3,42.6 175.8,63.5 198.4,37.9 220.9,35.6 243.5,33.2 266.0,90.6"/><circle class="hit" cx="85.6" cy="69.8" r="9"><title>17 Feb: 148</title></circle><circle class="hit" cx="108.2" cy="47.4" r="9"><title>24 Feb: 205</title></circle><circle class="hit" cx="130.7" cy="45.0" r="9"><title>3 Mar: 211</title></circle><circle class="hit" cx="153.3" cy="42.6" r="9"><title>10 Mar: 217</title></circle><circle class="hit" cx="175.8" cy="63.5" r="9"><title>17 Mar: 164</title></circle><circle class="hit" cx="198.4" cy="37.9" r="9"><title>24 Mar: 229</title></circle><circle class="hit" cx="220.9" cy="35.6" r="9"><title>31 Mar: 235</title></circle><circle class="hit" cx="243.5" cy="33.2" r="9"><title>7 Apr: 241</title></circle><circle class="hit" cx="266.0" cy="90.6" r="9"><title>14 Apr: 95</title></circle><circle class="dot" cx="266.0" cy="90.6" r="4.5"/><text class="ax" x="18.0" y="145" text-anchor="middle">27 Jan</text><text class="ax" x="108.2" y="145" text-anchor="middle">24 Feb</text><text class="ax" x="198.4" y="145" text-anchor="middle">24 Mar</text><text class="ax" x="266.0" y="145" text-anchor="middle">14 Apr</text></svg><p class="lg"><span class="key"><i class="k-line"></i>Your last 7 days</span><span class="key"><i class="k-band"></i>Your usual range</span><span class="key">1 session without heart rate not counted</span></p><details class="tbl"><summary>Numbers</summary><table><thead><tr><th scope="col">Week to</th><th scope="col">Load</th></tr></thead><tbody><tr><td>27 Jan</td><td>–</td></tr><tr><td>3 Feb</td><td>–</td></tr><tr><td>10 Feb</td><td>–</td></tr><tr><td>17 Feb</td><td>148</td></tr><tr><td>24 Feb</td><td>205</td></tr><tr><td>3 Mar</td><td>211</td></tr><tr><td>10 Mar</td><td>217</td></tr><tr><td>17 Mar</td><td>164</td></tr><tr><td>24 Mar</td><td>229</td></tr><tr><td>31 Mar</td><td>235</td></tr><tr><td>7 Apr</td><td>241</td></tr><tr><td>14 Apr</td><td>95</td></tr></tbody></table></details></article><article class="card stat empty"><h3>Pace per 100 m</h3><p class="hint">Needs two rep sets</p></article></div>
+
+<details class="more">
+<summary>More numbers</summary>
+<div class="tiles"><article class="card tile"><span>Longest swim, 6 months</span><b>3 h 42</b><span></span></article><article class="card tile"><span>Stroke rate</span><b>30 /min</b><span>freestyle, 480 lengths</span></article><article class="card tile"><span>Strokes per 25 m</span><b>19</b><span>freestyle, 480 lengths</span></article><article class="card tile"><span>Pace at steady heart rate</span><b>–</b><span>Not available yet</span></article><article class="card tile"><span>Body Battery</span><b>–</b><span>Needs the Garmin API</span></article></div>
+</details>
+
+<details class="more"><summary>Setup</summary><article class="card info"><dl class="rows"><div><dt>Garmin connected</dt><dd><span class="chip note">Open</span></dd></div><div><dt>History loaded</dt><dd><span class="chip ok">Done</span></dd></div><div><dt>Profile confirmed</dt><dd><span class="chip note">Open</span></dd></div><div><dt>Goal set</dt><dd><span class="chip note">Open</span></dd></div></dl></article></details>
+
+<p class="foot">Body gauges compare with your own last 28 days. Heart rate from the wrist in water is a guide only.</p>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,146 @@
+import type { Activity, Length, Sport } from '../types.js';
+import { localDay } from './time.js';
+import { median, mostCommon } from './swim.js';
+import type { RepHr, SetHr } from './hrreps.js';
+import { repEfficiency, setEfficiency, type RepEfficiency, type SetEfficiency } from './efficiency.js';
+
+export interface Rep extends RepEfficiency { n: number; lengths: number; distanceM: number; timeS: number; pace100S: number; stroke: string;
+  strokesPerLength: number | null; restAfterS: number | null; splits?: { distanceM: number; timeS: number; pace100S: number }[]; hr?: RepHr }
+export interface RepSet { distanceM: number; stroke: string; reps: Rep[]; avgPace100S: number; firstPace100S: number;
+  lastPace100S: number; fade100S: number; restS: number | null; cycleS: number | null; splFirst: number | null; splLast: number | null;
+  efficiency: SetEfficiency; hr?: SetHr | null }
+/** Reps in a row with one distance and one stroke: one line of the set as swum. */
+export interface RepBlock { count: number; distanceM: number; stroke: string; avgPace100S: number; restS: number | null }
+export interface SessionReview { activityId: string; day: string; sport: Sport; distanceM: number | null; timerS: number;
+  swimS: number | null; restS: number | null; pace100S: number | null; avgHr: number | null;
+  strokeMix: { stroke: string; distanceM: number }[]; reps: Rep[]; blocks: RepBlock[]; main: RepSet | null; confidence: 'ok' | 'low' }
+
+/** Coach judgement: a rep is one stroke when at least this share of its lengths use it. */
+const SAME_STROKE = 0.8;
+/** Coach judgement: a set needs at least this many reps to count as a main set. */
+const MIN_SET_REPS = 4;
+/** Coach judgement: above this share of drill, unknown or mixed distance the stroke data is unreliable. */
+const LOW_STROKE_SHARE = 0.2;
+/** Coach judgement: above this gap between length distance and watch distance the lengths are unreliable. */
+const LOW_DISTANCE_GAP = 0.1;
+/** Coach judgement: a rep longer than the split distance is cut into splits; the default split is 100 m. */
+export const SPLIT_M = 100;
+const NOISY_STROKES = new Set(['drill', 'unknown', 'mixed']);
+
+const sum = (v: number[]) => v.reduce((s, x) => s + x, 0);
+const mean = (v: number[]) => sum(v) / v.length;
+const pace100 = (timeS: number, distanceM: number) => (distanceM > 0 ? (timeS / distanceM) * 100 : 0);
+const splitsOf = (ls: Length[], pool: number, splitM: number) => {
+  const per = Math.max(1, Math.round(splitM / pool)), out: { distanceM: number; timeS: number; pace100S: number }[] = [];
+  for (let i = 0; i < ls.length; i += per) {
+    const c = ls.slice(i, i + per), distanceM = c.length * pool;
+    const timeS = sum(c.map((l) => l.timerS));
+    out.push({ distanceM, timeS, pace100S: pace100(timeS, distanceM) });
+  }
+  return out;
+};
+const strokeOf = (l: Length) => l.stroke ?? 'unknown';
+
+export function fmtPace(s: number): string {
+  const t = Math.round(s);
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+}
+
+function repStroke(ls: Length[]): string {
+  const top = mostCommon(ls.map(strokeOf)) ?? 'unknown';
+  return ls.filter((l) => strokeOf(l) === top).length / ls.length >= SAME_STROKE ? top : 'mixed';
+}
+
+export function repsOf(a: Activity, lengths: Length[], splitM = SPLIT_M): Rep[] {
+  if (a.sport !== 'swim_pool' || !a.poolLengthM) return [];
+  const pool = a.poolLengthM;
+  const rows = lengths.filter((l) => l.activityId === a.id).sort((x, y) => x.idx - y.idx);
+  const reps: Rep[] = [];
+  let cur: Length[] = [], rest = 0;
+  const close = () => {
+    if (cur.length === 0) return;
+    const timeS = sum(cur.map((l) => l.timerS)), distanceM = cur.length * pool;
+    reps.push({ n: reps.length + 1, lengths: cur.length, distanceM, timeS, pace100S: pace100(timeS, distanceM),
+      stroke: repStroke(cur), strokesPerLength: median(cur.filter((l) => l.strokes !== null).map((l) => l.strokes as number)),
+      restAfterS: null, ...repEfficiency(cur, pool), ...(distanceM >= 2 * splitM ? { splits: splitsOf(cur, pool, splitM) } : {}) });
+    cur = [];
+  };
+  for (const l of rows) {
+    if (l.active) {
+      if (cur.length === 0 && reps.length > 0) reps[reps.length - 1]!.restAfterS = rest;
+      if (cur.length === 0) rest = 0;
+      cur.push(l);
+    } else {
+      close();
+      rest += l.timerS;
+    }
+  }
+  close();
+  return reps;
+}
+
+function repSet(distanceM: number, stroke: string, reps: Rep[]): RepSet {
+  const k = Math.max(1, Math.floor(reps.length / 3));
+  const first = reps.slice(0, k), last = reps.slice(-k);
+  const firstPace100S = mean(first.map((r) => r.pace100S)), lastPace100S = mean(last.map((r) => r.pace100S));
+  const restS = median(reps.slice(0, -1).filter((r) => r.restAfterS !== null).map((r) => r.restAfterS as number));
+  const spl = (rs: Rep[]) => median(rs.filter((r) => r.strokesPerLength !== null).map((r) => r.strokesPerLength as number));
+  return { distanceM, stroke, reps, avgPace100S: mean(reps.map((r) => r.pace100S)), firstPace100S, lastPace100S,
+    fade100S: lastPace100S - firstPace100S, restS, cycleS: restS === null ? null : mean(reps.map((r) => r.timeS)) + restS,
+    splFirst: spl(first), splLast: spl(last), efficiency: setEfficiency(first, last, spl(first), spl(last), reps.length) };
+}
+
+export function repGroups(reps: Rep[], minReps = MIN_SET_REPS): RepSet[] {
+  const groups = new Map<string, Rep[]>();
+  for (const r of reps) {
+    const key = `${r.distanceM}|${r.stroke}`;
+    groups.set(key, [...(groups.get(key) ?? []), r]);
+  }
+  return [...groups.values()].filter((g) => g.length >= minReps)
+    .map((g) => repSet(g[0]!.distanceM, g[0]!.stroke, g))
+    .sort((x, y) => y.distanceM * y.reps.length - x.distanceM * x.reps.length);
+}
+
+/** Reps in a row with one distance and one stroke. */
+function repRuns(reps: Rep[]): Rep[][] {
+  const runs: Rep[][] = [];
+  for (const r of reps) {
+    const last = runs[runs.length - 1];
+    if (last && last[0]!.distanceM === r.distanceM && last[0]!.stroke === r.stroke) last.push(r); else runs.push([r]);
+  }
+  return runs;
+}
+
+/** Coach judgement: the main set is the run of consecutive equal reps with the most distance; two reps are enough to name it. */
+const MAIN_MIN_REPS = 2;
+export function mainSet(reps: Rep[]): RepSet | null {
+  const best = repRuns(reps).filter((g) => g.length >= MAIN_MIN_REPS)
+    .reduce<Rep[] | null>((top, g) => (!top || g.length * g[0]!.distanceM > top.length * top[0]!.distanceM ? g : top), null);
+  return best && repSet(best[0]!.distanceM, best[0]!.stroke, best);
+}
+
+export function repBlocks(reps: Rep[]): RepBlock[] {
+  return repRuns(reps).map((g) => ({ count: g.length, distanceM: g[0]!.distanceM, stroke: g[0]!.stroke, avgPace100S: mean(g.map((r) => r.pace100S)),
+    restS: median(g.slice(0, -1).filter((r) => r.restAfterS !== null).map((r) => r.restAfterS as number)) }));
+}
+
+export function sessionReview(a: Activity, lengths: Length[], zone: string, splitM = SPLIT_M): SessionReview {
+  const base = { activityId: a.id, day: localDay(a.startUtc, a.utcOffsetMin, zone), sport: a.sport,
+    distanceM: a.distanceM, timerS: a.timerS, avgHr: a.avgHr };
+  const none = { swimS: null, restS: null, strokeMix: [], reps: [] as Rep[], blocks: [] as RepBlock[], main: null, confidence: 'ok' as const };
+  if (a.sport === 'swim_open') return { ...base, ...none, pace100S: a.distanceM ? pace100(a.timerS, a.distanceM) : null };
+  if (a.sport !== 'swim_pool' || !a.poolLengthM) return { ...base, ...none, pace100S: null };
+  const rows = lengths.filter((l) => l.activityId === a.id);
+  const active = rows.filter((l) => l.active), pool = a.poolLengthM;
+  const swimS = sum(active.map((l) => l.timerS)), lenM = active.length * pool;
+  const mix = new Map<string, number>();
+  for (const l of active) mix.set(strokeOf(l), (mix.get(strokeOf(l)) ?? 0) + pool);
+  const noisyM = sum([...mix].filter(([s]) => NOISY_STROKES.has(s)).map(([, m]) => m));
+  const gap = a.distanceM ? Math.abs(lenM - a.distanceM) / a.distanceM : 0;
+  const reps = repsOf(a, lengths, splitM);
+  return { ...base, swimS: rows.length ? swimS : null, restS: rows.length ? sum(rows.filter((l) => !l.active).map((l) => l.timerS)) : null,
+    pace100S: lenM > 0 ? pace100(swimS, lenM) : null,
+    strokeMix: [...mix].map(([stroke, distanceM]) => ({ stroke, distanceM })).sort((x, y) => y.distanceM - x.distanceM),
+    reps, blocks: repBlocks(reps), main: mainSet(reps),
+    confidence: (lenM > 0 && noisyM / lenM > LOW_STROKE_SHARE) || gap > LOW_DISTANCE_GAP ? 'low' : 'ok' };
+}

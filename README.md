@@ -12,6 +12,19 @@ Swimming comes first.
   none of your data, and you can turn it off.
 - Not medical advice.
 
+## Screenshots
+
+The coach writes pages that you open in your browser. These screenshots
+use made-up demo data.
+
+**Today:** body signals, your goal and your training trends.
+
+![The Today page with body gauges, goal progress and training charts](media/dashboard.png)
+
+**Last swim:** a review of your newest swim, rep by rep.
+
+![The Last swim page with pace and strokes per rep](media/review.png)
+
 ## What you install
 
 The coach has two parts. Install both.

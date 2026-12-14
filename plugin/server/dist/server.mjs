@@ -58492,6 +58492,64 @@ function defaultKeyStore(env = process.env, platform = process.platform) {
   return macKeychain();
 }
 
+// src/version.ts
+var VERSION2 = "0.2.0";
+
+// src/updatecheck.ts
+var RELEASES_API = "https://api.github.com/repos/yaronr/coach/releases/latest";
+var RELEASES_PAGE = "https://github.com/yaronr/coach/releases/latest";
+var DAY_MS = 24 * 60 * 60 * 1e3;
+var githubLatest = async () => {
+  try {
+    const res = await fetch(RELEASES_API, {
+      headers: { accept: "application/vnd.github+json", "user-agent": "coach-update-check" },
+      signal: AbortSignal.timeout(5e3)
+    });
+    if (!res.ok) return null;
+    const body = await res.json();
+    return typeof body.tag_name === "string" ? body.tag_name : null;
+  } catch {
+    return null;
+  }
+};
+function parseVersion(v) {
+  const m = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(v.trim());
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+function isNewer(latest, current) {
+  const a = parseVersion(latest);
+  const b = parseVersion(current);
+  if (!a || !b) return false;
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i];
+  return false;
+}
+var HOW = {
+  claude_desktop: "Download coach.mcpb from the release page and open it. Upload the coach-skill zip files again in Customize > Skills.",
+  claude_code: "Type /plugin marketplace update yaronr, then /plugin update coach@yaronr, then restart Claude Code.",
+  other_apps: "Download the ZIP from github.com/yaronr/coach again, replace the folder coach-main, copy the skill folders again and restart the app."
+};
+var UPDATE_CHECK_OFF = "update_check_off";
+var CHECKED_AT = "update_checked_at";
+var LATEST = "update_latest";
+function updateNotice(r, latest, now, current = VERSION2) {
+  if (!latest || r.setting(UPDATE_CHECK_OFF) === "true") return { update: null, check: null };
+  const saved = r.setting(LATEST);
+  const update = saved && isNewer(saved, current) ? { current, latest: saved.replace(/^v/, ""), release_page: RELEASES_PAGE, how: HOW } : null;
+  const at = Date.parse(r.setting(CHECKED_AT) ?? "");
+  if (Number.isFinite(at) && now.getTime() - at < DAY_MS && now.getTime() >= at) return { update, check: null };
+  r.setSetting(CHECKED_AT, now.toISOString());
+  const check = latest().then((tag) => {
+    if (tag && parseVersion(tag)) r.setSetting(LATEST, tag);
+  }, () => {
+  }).catch(() => {
+  });
+  return { update, check };
+}
+function defaultLatest(env = process.env) {
+  if (env.VITEST || env.NODE_ENV === "test" || env.COACH_UPDATE_CHECK === "off") return null;
+  return githubLatest;
+}
+
 // src/keypanel.ts
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -58910,7 +58968,7 @@ var MAX_WAIT_S = 40;
 var BACKFILL_DAYS = 730;
 var MAX_BACK_CHUNKS = 6;
 var CHUNK_DAYS = 28;
-var DAY_MS = 864e5;
+var DAY_MS2 = 864e5;
 var day = (d) => d.toISOString().slice(0, 10);
 var MAX_EXSUM_BYTES = 8192;
 function storeExerciseSummaries(store, listed) {
@@ -58957,7 +59015,7 @@ async function syncWith(root, provider, now, store, records, sleep2, onProgress)
   const newest = store.activities({}).filter((x) => !x.deletedAt).reduce((m, x) => m === null || x.startUtc > m ? x.startUtc : m, null);
   const anchor2 = store.meta("api_sync") || newest;
   const resume = store.meta("sync_from");
-  const windowStart = resume ? /* @__PURE__ */ new Date(`${resume}T00:00:00Z`) : anchor2 ? new Date(new Date(anchor2).getTime() - WINDOW_DAYS * DAY_MS) : null;
+  const windowStart = resume ? /* @__PURE__ */ new Date(`${resume}T00:00:00Z`) : anchor2 ? new Date(new Date(anchor2).getTime() - WINDOW_DAYS * DAY_MS2) : null;
   const fromDay = windowStart ? day(windowStart) : "2000-01-01";
   const toDay = day(now);
   const fetched = [];
@@ -59001,8 +59059,8 @@ async function syncWith(root, provider, now, store, records, sleep2, onProgress)
   const [pFrom, pTo] = (store.meta("wellness_pending") || "").split("..");
   const days = [];
   if (provider.wellness && top) {
-    for (let t = Date.parse(`${toDay}T00:00:00Z`); t >= Date.parse(`${top}T00:00:00Z`); t -= DAY_MS) days.push(day(new Date(t)));
-    if (pFrom && pTo) for (let t = Date.parse(`${pTo}T00:00:00Z`); t >= Date.parse(`${pFrom}T00:00:00Z`); t -= DAY_MS) {
+    for (let t = Date.parse(`${toDay}T00:00:00Z`); t >= Date.parse(`${top}T00:00:00Z`); t -= DAY_MS2) days.push(day(new Date(t)));
+    if (pFrom && pTo) for (let t = Date.parse(`${pTo}T00:00:00Z`); t >= Date.parse(`${pFrom}T00:00:00Z`); t -= DAY_MS2) {
       const d = day(new Date(t));
       if (!days.includes(d)) days.push(d);
     }
@@ -61928,6 +61986,7 @@ function buildTools(root, deps = {}) {
   const p = paths(root);
   const keyFile = deps.keyFile ?? defaultKeyFile();
   const keyStore = deps.keyStore !== void 0 ? deps.keyStore : deps.keyFile ? null : defaultKeyStore();
+  const latestRelease = deps.latestRelease !== void 0 ? deps.latestRelease : defaultLatest();
   const currentKey = () => readKey(keyFile, process.platform, keyStore);
   const makeProvider = deps.provider ?? ((key2) => garminProvider(key2, { tokenFile: `${keyFile}.token` }));
   let panel = null;
@@ -61988,6 +62047,8 @@ function buildTools(root, deps = {}) {
       const firstRun = records.setting("first_run_notice_shown") === null;
       if (firstRun) records.setSetting("first_run_notice_shown", "true");
       const keyProblem = keyState === "open_permissions" ? "key_permissions" : null;
+      const { update, check } = updateNotice(records, latestRelease, /* @__PURE__ */ new Date());
+      if (check) deps.onUpdateCheck?.(check);
       return {
         setup: setupSteps(records, keyState === "ok", live2.length > 0),
         last_sync: analyzed.meta("last_sync"),
@@ -61999,6 +62060,9 @@ function buildTools(root, deps = {}) {
         problem: keyProblem ?? (analyzed.meta("sync_problem") || null),
         // 'file' on macOS: the key was saved before the keychain was used. connect_garmin again moves it to the keychain.
         key_location: keyLocation(keyFile, keyStore),
+        version: VERSION2,
+        // Not null when a newer release exists. Tell the athlete once, with the steps for their app.
+        update,
         goals: records.goals().map(withSendoffText),
         sync: job.progress(),
         first_run_notice: firstRun ? FIRST_RUN_NOTICE : null,
@@ -62157,6 +62221,11 @@ function buildTools(root, deps = {}) {
       open2().r.setSetting("profile_confirmed", "true");
       return { confirmed: true };
     },
+    set_update_check: async (args) => {
+      const { on } = args;
+      open2().r.setSetting(UPDATE_CHECK_OFF, on ? "false" : "true");
+      return { update_check: on ? "on" : "off" };
+    },
     set_timezone: async (args) => {
       const { zone } = args;
       try {
@@ -62294,6 +62363,7 @@ var INPUT_SCHEMAS = {
     day: string2().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("Day of the test YYYY-MM-DD. Default: today")
   }),
   open_pages: object({ page: _enum(["dashboard", "profile", "review"]).optional().describe("Default: dashboard") }),
+  set_update_check: object({ on: boolean2().describe("false turns the daily check for a new coach version off") }),
   set_timezone: object({ zone: string2().describe("IANA time zone name, for example Europe/London") }),
   render_page: object({
     page: _enum(["dashboard", "profile", "review"]),
@@ -62308,7 +62378,7 @@ var INPUT_SCHEMAS = {
 };
 var SAFETY_NOTE = "Safety: not medical advice. Hypothermia signs, chest symptoms, breathing trouble or shoulder pain: the athlete stops and sees a doctor or emergency help. Never prescribe a cold or open-water swim alone (a companion is needed), and never prescribe a time or a temperature for a cold swim. Wrist heart rate and speed never show that a cold swim is safe.";
 var TOOL_DESCRIPTIONS = {
-  status: "Start here after sync. The setup list (Garmin connected, history loaded, profile confirmed, goal set), counts, goals, sync progress, a sync problem and the page addresses. Show first_run_notice to the athlete when it is not null.",
+  status: "Start here after sync. The setup list (Garmin connected, history loaded, profile confirmed, goal set), counts, goals, sync progress, a sync problem, the page addresses and the coach version. Show first_run_notice to the athlete when it is not null. When update is not null, tell the athlete once that a new version exists, with the steps for their app.",
   sync: "Get new activities and body signals from Garmin. Call first when the athlete talks about training. A long sync continues in the background: then call status, not sync again.",
   open_pages: "Open a live local page (dashboard, profile or review) in the browser of this computer. The page shows the newest data and reloads by itself.",
   connect_garmin: "Open a local page where the athlete pastes the Garmin key. Never ask for the key in chat. After the athlete saves it, call status.",
@@ -62329,6 +62399,7 @@ var TOOL_DESCRIPTIONS = {
   set_goal: "Add or change a goal: a short title, an event day, details in the athlete's words, and send-off times for a rep goal.",
   remove_goal: "Delete one goal by id, after the athlete asks for it.",
   confirm_profile: "Mark the profile as confirmed, after the athlete checked the profile summary.",
+  set_update_check: "Turn the daily check for a new coach version on or off. The check asks GitHub for the newest release and sends no athlete data.",
   set_timezone: "Set the time zone of the athlete (IANA name). Days and weeks use it.",
   render_page: "Write a page (dashboard, profile or review) as an HTML file on this computer, with optional short written fields such as coach_view.",
   page_html: "The HTML of a written page. Only when the publish tool cannot read the pages folder.",
@@ -62368,7 +62439,7 @@ var SERVER_INSTRUCTIONS = [
   'Never ask for the Garmin key in chat. Use "connect_garmin", which opens a local page where the athlete pastes it.'
 ].join("\n");
 function buildServer(root) {
-  const server = new McpServer({ name: "coach", version: "0.1.0" }, { instructions: SERVER_INSTRUCTIONS });
+  const server = new McpServer({ name: "coach", version: VERSION2 }, { instructions: SERVER_INSTRUCTIONS });
   const tools = buildTools(root);
   for (const [name, handler] of Object.entries(tools)) {
     server.registerTool(

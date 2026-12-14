@@ -8,6 +8,8 @@ Swimming comes first.
   your home folder. Nothing goes to a server of this project.
 - What you discuss with the coach goes to the company that runs your AI
   app (for example Anthropic, OpenAI or Google), like any other chat.
+- Once a day the coach asks GitHub if there is a new version. This sends
+  none of your data, and you can turn it off.
 - Not medical advice.
 
 ## What you install
@@ -16,7 +18,7 @@ The coach has two parts. Install both.
 
 | Part | What it does |
 |---|---|
-| **Coach server** (an MCP server) | Reads your Garmin data, keeps it on your computer, and gives the AI app 28 coaching tools. |
+| **Coach server** (an MCP server) | Reads your Garmin data, keeps it on your computer, and gives the AI app 29 coaching tools. |
 | **Coach skills** (8 folders with a `SKILL.md` file) | Teach the AI app how to coach: reviews, plans, open water and safety rules. |
 
 ## Install
@@ -190,10 +192,16 @@ folder of your app. Many apps read `~/.agents/skills/`.
 
 ## Update
 
-- **Claude Desktop:** download the new `coach.mcpb` from the latest release
-  and open it.
-- **Claude Code:** type `/plugin marketplace update yaronr`, then restart
-  Claude Code.
+The coach checks once a day for a new version. When there is one, the
+coach tells you in the chat. The check asks GitHub for the newest release
+and sends none of your data. To turn it off, ask the coach to turn off the
+update check.
+
+- **Claude Desktop:** download the new `coach.mcpb` from the
+  [latest release](https://github.com/yaronr/coach/releases/latest) and
+  open it. Upload the `coach-skill-*.zip` files again.
+- **Claude Code:** type `/plugin marketplace update yaronr`, then
+  `/plugin update coach@yaronr`, then restart Claude Code.
 - **Other apps:** download the ZIP file again and replace the folder
   `coach-main`. Copy the skill folders again. Restart the app.
 
@@ -233,6 +241,17 @@ sh publish/build-mcpb.sh
 ```
 
 The files go to `release/`.
+
+To make a release (maintainer only):
+
+```bash
+publish/release.sh 0.2.0
+publish/release.sh --publish
+```
+
+The first command sets the version in every file, tests, builds and
+commits. The second command pushes the public commit and creates the
+GitHub release with the bundle, the skill zips and their checksums.
 
 ## License
 

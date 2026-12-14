@@ -13,6 +13,8 @@ import { openAnalyzed, type AnalyzedStore } from './store/analyzed.js';
 import { ensureDir, privateFile, writePrivate } from './private.js';
 import { defaultKeyFile, keyLocation, readKey, removeKey } from './key.js';
 import { defaultKeyStore, type SecretStore } from './secretstore.js';
+import { defaultLatest, UPDATE_CHECK_OFF, updateNotice, type LatestRelease } from './updatecheck.js';
+import { VERSION } from './version.js';
 import { startKeyPanel, type KeyCheck, type KeyPanel, openInBrowser } from './keypanel.js';
 import { garminProvider } from './providers/garmin.js';
 import { ProviderHttpError, type Provider } from './providers/provider.js';
@@ -50,6 +52,10 @@ export interface ToolDeps {
   keyFile?: string;
   /** The key store. Default: the macOS keychain, but none when keyFile is given. */
   keyStore?: SecretStore | null;
+  /** Gets the newest release tag. Default: GitHub, but none in tests. Null: no update check. */
+  latestRelease?: LatestRelease | null;
+  /** Receives the background update check, so tests can wait for it. */
+  onUpdateCheck?: (check: Promise<void>) => void;
   provider?: (key: string) => Provider;
   openBrowser?: (url: string) => void;
   sleep?: (ms: number) => Promise<void>;
@@ -59,6 +65,7 @@ export function buildTools(root: string, deps: ToolDeps = {}): Record<string, To
   const p = paths(root);
   const keyFile = deps.keyFile ?? defaultKeyFile();
   const keyStore = deps.keyStore !== undefined ? deps.keyStore : deps.keyFile ? null : defaultKeyStore();
+  const latestRelease = deps.latestRelease !== undefined ? deps.latestRelease : defaultLatest();
   const currentKey = () => readKey(keyFile, process.platform, keyStore);
   const makeProvider = deps.provider ?? ((key: string) => garminProvider(key, { tokenFile: `${keyFile}.token` }));
   let panel: KeyPanel | null = null;
@@ -115,6 +122,8 @@ export function buildTools(root: string, deps: ToolDeps = {}): Record<string, To
       const firstRun = records.setting('first_run_notice_shown') === null;
       if (firstRun) records.setSetting('first_run_notice_shown', 'true');
       const keyProblem = keyState === 'open_permissions' ? 'key_permissions' : null;
+      const { update, check } = updateNotice(records, latestRelease, new Date());
+      if (check) deps.onUpdateCheck?.(check);
       return {
         setup: setupSteps(records, keyState === 'ok', live.length > 0),
         last_sync: analyzed.meta('last_sync'),
@@ -126,6 +135,9 @@ export function buildTools(root: string, deps: ToolDeps = {}): Record<string, To
         problem: keyProblem ?? (analyzed.meta('sync_problem') || null),
         // 'file' on macOS: the key was saved before the keychain was used. connect_garmin again moves it to the keychain.
         key_location: keyLocation(keyFile, keyStore),
+        version: VERSION,
+        // Not null when a newer release exists. Tell the athlete once, with the steps for their app.
+        update,
         goals: records.goals().map(withSendoffText),
         sync: job.progress(),
         first_run_notice: firstRun ? FIRST_RUN_NOTICE : null,
@@ -276,6 +288,11 @@ export function buildTools(root: string, deps: ToolDeps = {}): Record<string, To
       open().r.setSetting('profile_confirmed', 'true');
       return { confirmed: true };
     },
+    set_update_check: async (args) => {
+      const { on } = args as { on: boolean };
+      open().r.setSetting(UPDATE_CHECK_OFF, on ? 'false' : 'true');
+      return { update_check: on ? 'on' : 'off' };
+    },
     set_timezone: async (args) => {
       const { zone } = args as { zone: string };
       try { new Intl.DateTimeFormat('en-CA', { timeZone: zone }); } catch { throw new Error(`Unknown time zone: ${zone}`); }
@@ -418,6 +435,7 @@ export const INPUT_SCHEMAS: Record<string, z.ZodObject<any>> = {
     day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Day of the test YYYY-MM-DD. Default: today'),
   }),
   open_pages: z.object({ page: z.enum(['dashboard', 'profile', 'review']).optional().describe('Default: dashboard') }),
+  set_update_check: z.object({ on: z.boolean().describe('false turns the daily check for a new coach version off') }),
   set_timezone: z.object({ zone: z.string().describe('IANA time zone name, for example Europe/London') }),
   render_page: z.object({
     page: z.enum(['dashboard', 'profile', 'review']),
@@ -438,7 +456,7 @@ export const SAFETY_NOTE = 'Safety: not medical advice. Hypothermia signs, chest
 
 /** Tool descriptions. Every tool has one, so clients without the coach skills can use the tools. */
 export const TOOL_DESCRIPTIONS: Record<string, string> = {
-  status: 'Start here after sync. The setup list (Garmin connected, history loaded, profile confirmed, goal set), counts, goals, sync progress, a sync problem and the page addresses. Show first_run_notice to the athlete when it is not null.',
+  status: 'Start here after sync. The setup list (Garmin connected, history loaded, profile confirmed, goal set), counts, goals, sync progress, a sync problem, the page addresses and the coach version. Show first_run_notice to the athlete when it is not null. When update is not null, tell the athlete once that a new version exists, with the steps for their app.',
   sync: 'Get new activities and body signals from Garmin. Call first when the athlete talks about training. A long sync continues in the background: then call status, not sync again.',
   open_pages: 'Open a live local page (dashboard, profile or review) in the browser of this computer. The page shows the newest data and reloads by itself.',
   connect_garmin: 'Open a local page where the athlete pastes the Garmin key. Never ask for the key in chat. After the athlete saves it, call status.',
@@ -459,6 +477,7 @@ export const TOOL_DESCRIPTIONS: Record<string, string> = {
   set_goal: 'Add or change a goal: a short title, an event day, details in the athlete\'s words, and send-off times for a rep goal.',
   remove_goal: 'Delete one goal by id, after the athlete asks for it.',
   confirm_profile: 'Mark the profile as confirmed, after the athlete checked the profile summary.',
+  set_update_check: 'Turn the daily check for a new coach version on or off. The check asks GitHub for the newest release and sends no athlete data.',
   set_timezone: 'Set the time zone of the athlete (IANA name). Days and weeks use it.',
   render_page: 'Write a page (dashboard, profile or review) as an HTML file on this computer, with optional short written fields such as coach_view.',
   page_html: 'The HTML of a written page. Only when the publish tool cannot read the pages folder.',
@@ -507,7 +526,7 @@ export const SERVER_INSTRUCTIONS = [
 ].join('\n');
 
 export function buildServer(root: string): McpServer {
-  const server = new McpServer({ name: 'coach', version: '0.1.0' }, { instructions: SERVER_INSTRUCTIONS });
+  const server = new McpServer({ name: 'coach', version: VERSION }, { instructions: SERVER_INSTRUCTIONS });
   const tools = buildTools(root);
   for (const [name, handler] of Object.entries(tools)) {
     server.registerTool(

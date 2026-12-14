@@ -74,7 +74,7 @@ tag_absent "$VERSION"
 # Build the release files again from this commit, so they match what is published.
 sh publish/build-mcpb.sh
 [ -z "$(git status --porcelain)" ] || die "the build changed tracked files: commit them in a new release"
-(cd release && shasum -a 256 coach.mcpb coach-skill-*.zip > SHA256SUMS)
+(cd release && shasum -a 256 coach.mcpb > SHA256SUMS)
 
 # 4. Public commit on top of the current public main, with UTC dates.
 PARENT=$(git ls-remote "$REMOTE" refs/heads/main | cut -f1)
@@ -94,12 +94,12 @@ else
   echo "release: pushed $PUBLIC to $REMOTE main"
 fi
 
-# 5. GitHub release with the bundle, the skill zips and the checksums.
+# 5. GitHub release with the bundle and its checksum.
 NOTES=$(mktemp)
 trap 'rm -f "$NOTES"' EXIT
 {
   [ -n "${RELEASE_NOTES:-}" ] && cat "$RELEASE_NOTES" && echo
-  echo "**Claude Desktop:** download \`coach.mcpb\` and open it. Upload the changed \`coach-skill-*.zip\` files again in Customize > Skills."
+  echo "**Claude Desktop:** download \`coach.mcpb\` and open it. The skills update by themselves from the plugin marketplace."
   echo
   echo "**Claude Code:** \`/plugin marketplace update yaronr\`, then \`/plugin update coach@yaronr\`."
   echo
@@ -108,5 +108,5 @@ trap 'rm -f "$NOTES"' EXIT
   echo "\`SHA256SUMS\` lists the checksum of every file. Your data in \`.coach\` stays."
 } > "$NOTES"
 gh release create "v$VERSION" --repo "$REPO" --target "$PUBLIC" --title "coach $VERSION" --notes-file "$NOTES" \
-  release/coach.mcpb release/coach-skill-*.zip release/SHA256SUMS
+  release/coach.mcpb release/SHA256SUMS
 echo "release: https://github.com/$REPO/releases/tag/v$VERSION"

@@ -58493,7 +58493,7 @@ function defaultKeyStore(env = process.env, platform = process.platform) {
 }
 
 // src/version.ts
-var VERSION2 = "0.2.0";
+var VERSION2 = "0.2.1";
 
 // src/updatecheck.ts
 var RELEASES_API = "https://api.github.com/repos/yaronr/coach/releases/latest";
@@ -58524,7 +58524,7 @@ function isNewer(latest, current) {
   return false;
 }
 var HOW = {
-  claude_desktop: "Download coach.mcpb from the release page and open it. Upload the coach-skill zip files again in Customize > Skills.",
+  claude_desktop: "Download coach.mcpb from the release page and open it. The skills update by themselves from the plugin marketplace.",
   claude_code: "Type /plugin marketplace update yaronr, then /plugin update coach@yaronr, then restart Claude Code.",
   other_apps: "Download the ZIP from github.com/yaronr/coach again, replace the folder coach-main, copy the skill folders again and restart the app."
 };

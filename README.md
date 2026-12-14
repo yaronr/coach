@@ -46,13 +46,15 @@ your own computer, never in the chat.
 Claude Desktop includes everything the coach needs. You do not install
 anything else.
 
-1. Open the [latest release](https://github.com/yaronr/coach/releases/latest).
-2. Download `coach.mcpb` and open it. Claude Desktop asks you to install
+1. **Install the coach server.** Open the
+   [latest release](https://github.com/yaronr/coach/releases/latest),
+   download `coach.mcpb` and open it. Claude Desktop asks you to install
    Coach. Click **Install**.
-3. Download the 8 `coach-skill-*.zip` files from the same page.
-4. In Claude, open **Customize > Skills** (or **Settings > Capabilities**).
-   Turn on code execution if it is off. Upload each zip file as a skill.
-5. Start a new chat and say "Hi coach".
+2. **Add the coach skills.** In Claude, open **Customize > Plugins** (or
+   **Plugins** in the sidebar). Select **Add > Add marketplace**, type
+   `yaronr/coach` and confirm. Then add the **coach** plugin. This adds
+   all the coach skills in one step, and they update by themselves.
+3. Start a new chat and say "Hi coach".
 
 ### Claude Code
 
@@ -199,7 +201,7 @@ update check.
 
 - **Claude Desktop:** download the new `coach.mcpb` from the
   [latest release](https://github.com/yaronr/coach/releases/latest) and
-  open it. Upload the `coach-skill-*.zip` files again.
+  open it. The skills update by themselves.
 - **Claude Code:** type `/plugin marketplace update yaronr`, then
   `/plugin update coach@yaronr`, then restart Claude Code.
 - **Other apps:** download the ZIP file again and replace the folder
@@ -234,7 +236,7 @@ npm test
 npm run build
 ```
 
-To build the Claude Desktop bundle and the skill zip files:
+To build the Claude Desktop bundle:
 
 ```bash
 sh publish/build-mcpb.sh
@@ -251,7 +253,7 @@ publish/release.sh --publish
 
 The first command sets the version in every file, tests, builds and
 commits. The second command pushes the public commit and creates the
-GitHub release with the bundle, the skill zips and their checksums.
+GitHub release with the bundle and its checksum.
 
 ## License
 

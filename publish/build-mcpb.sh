@@ -1,7 +1,6 @@
 #!/bin/sh
-# Builds the release files for people who use Claude Desktop, not Claude Code:
-#   release/coach.mcpb                   the MCP server as a one-click bundle
-#   release/coach-skill-<name>.zip       one zip per coach skill, for Settings > Capabilities
+# Builds release/coach.mcpb: the MCP server as a one-click bundle for Claude Desktop.
+# The skills reach Claude Desktop through the plugin marketplace (yaronr/coach), not through this bundle.
 # Usage: publish/build-mcpb.sh   (run from the repo root)
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -26,9 +25,4 @@ npx -y @anthropic-ai/mcpb@2.1.2 validate "$STAGE/manifest.json"
 rm -rf "$OUT"; mkdir -p "$OUT"
 npx -y @anthropic-ai/mcpb@2.1.2 pack "$STAGE" "$OUT/coach.mcpb"
 
-# 4. One zip per skill: a folder with SKILL.md at its top.
-for dir in "$ROOT"/plugin/skills/*/; do
-  name=$(basename "$dir")
-  (cd "$ROOT/plugin/skills" && zip -q -r -X "$OUT/coach-skill-$name.zip" "$name" -x '*.DS_Store')
-done
 ls -l "$OUT"

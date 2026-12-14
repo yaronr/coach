@@ -9,6 +9,16 @@ Swimming comes first.
 - Your training data stays on your computer (`~/.coach`). Nothing is sent
   to a server of this project.
 
+## Install
+
+You need Claude Code and [Node.js](https://nodejs.org) (the current LTS version).
+In Claude Code, type:
+
+```
+/plugin marketplace add yaronr/coach
+/plugin install coach@yaronr
+```
+
 ## Build and test
 
 ```bash

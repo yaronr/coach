@@ -1,6 +1,6 @@
 {
-  "name": "swim-coach-dev",
-  "owner": { "name": "SwimAnalysis" },
+  "name": "yaronr",
+  "owner": { "name": "yaronr", "url": "https://github.com/yaronr" },
   "plugins": [
     { "name": "coach", "source": "./plugin", "description": "AI coach: local training data, coaching skills and pages" }
   ]

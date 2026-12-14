@@ -3,10 +3,13 @@ import { randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { saveKey } from './key.js';
+import type { SecretStore } from './secretstore.js';
 
 export type KeyCheck = 'ok' | 'rejected' | 'unknown';
 export interface KeyPanelOpts {
   keyFile: string;
+  /** Where the key goes first (the macOS keychain). Null or absent: the key file. */
+  store?: SecretStore | null;
   /** Asks Garmin if the key works. 'unknown' means Garmin could not be reached. */
   check?: (key: string) => Promise<KeyCheck>;
   /** Opens the address in the user's browser. Tests replace it. */
@@ -57,10 +60,12 @@ ${error ? `<p class="err" role="alert">${esc(error)}</p>` : ''}
 <button type="submit">Save key</button></form>
 <p class="small">This page closes by itself after 10 minutes.</p>`);
 
-const done = (check: KeyCheck) => page('Garmin connected',
-  check === 'ok'
-    ? '<h1>Garmin is connected</h1><p>Garmin accepted the key. Close this page and go back to Claude.</p>'
-    : '<h1>Key saved</h1><p>Garmin could not be reached now, so the key is not checked yet. Close this page and go back to Claude.</p>');
+const done = (check: KeyCheck, where: 'store' | 'file') => page('Garmin connected',
+  (check === 'ok'
+    ? '<h1>Garmin is connected</h1><p>Garmin accepted the key.'
+    : '<h1>Key saved</h1><p>Garmin could not be reached now, so the key is not checked yet.')
+  + (where === 'file' && process.platform === 'darwin' ? ' The keychain was not available, so the key is in a private file on this computer.' : '')
+  + ' Close this page and go back to your chat.</p>');
 
 /**
  * A one-time local page where the user pastes the Garmin key.
@@ -108,8 +113,9 @@ export async function startKeyPanel(o: KeyPanelOpts): Promise<KeyPanel> {
     let check: KeyCheck = 'unknown';
     try { if (o.check) check = await o.check(key); } catch { check = 'unknown'; }
     if (check === 'rejected') return send(res, 400, form('Garmin did not accept this key. Copy the whole key and paste it again, or create a new key.'));
-    try { saveKey(o.keyFile, key); } catch { return send(res, 500, form('The key could not be saved on this computer. Tell your coach.')); }
-    send(res, 200, done(check));
+    let where: 'store' | 'file';
+    try { where = saveKey(o.keyFile, key, o.store ?? null); } catch { return send(res, 500, form('The key could not be saved on this computer. Tell your coach.')); }
+    send(res, 200, done(check, where));
     o.onSaved?.(check);
     setTimeout(close, 200);
   };

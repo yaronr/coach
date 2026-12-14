@@ -51,6 +51,18 @@ test('a pasted key is saved, never echoed, and the panel closes', async () => {
   await panel.closed;
   await expect(fetch(panel.url)).rejects.toThrow();
 });
+test('with a key store, the panel saves the key there and writes no key file', async () => {
+  const keyFile = tmpKey();
+  let stored: string | null = null;
+  const store = { get: () => stored, set: (v: string) => { stored = v; }, remove: () => { const had = stored !== null; stored = null; return had; } };
+  const panel = await startKeyPanel({ keyFile, store, check: async () => 'ok', open: () => {} });
+  const res = await post(panel.url, ' FAKE-KEY-STORE-1 ');
+  expect(res.status).toBe(200);
+  expect(stored).toBe('FAKE-KEY-STORE-1');
+  expect(existsSync(keyFile)).toBe(false);
+  expect(readKey(keyFile, 'darwin', store)).toEqual({ state: 'ok', key: 'FAKE-KEY-STORE-1' });
+  await panel.closed;
+});
 test('a key that Garmin rejects is not saved and the form shows why', async () => {
   const { panel, keyFile } = await panelFor(async () => 'rejected');
   const res = await post(panel.url, 'FAKE-KEY-123456');

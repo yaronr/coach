@@ -6,7 +6,8 @@ var __export = (target, all) => {
 };
 
 // src/index.ts
-import { existsSync as existsSync8, readFileSync as readFileSync11, rmSync as rmSync4 } from "node:fs";
+import { randomInt } from "node:crypto";
+import { existsSync as existsSync9, readFileSync as readFileSync11, realpathSync, rmSync as rmSync5 } from "node:fs";
 import { join as join8 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 
@@ -58376,14 +58377,21 @@ function openRecords(file) {
 }
 
 // src/key.ts
-import { mkdirSync as mkdirSync3, readFileSync as readFileSync3, statSync } from "node:fs";
+import { existsSync as existsSync5, mkdirSync as mkdirSync3, readFileSync as readFileSync3, rmSync as rmSync2, statSync } from "node:fs";
 import { homedir as homedir2 } from "node:os";
 import { dirname as dirname4, join as join4 } from "node:path";
 function defaultKeyFile(env = process.env) {
   if (env.COACH_GARMIN_KEY_FILE) return env.COACH_GARMIN_KEY_FILE;
   return join4(env.HOME ?? env.USERPROFILE ?? homedir2(), ".config", "garmin", "connect-personal-api-key");
 }
-function readKey(file = defaultKeyFile(), platform = process.platform) {
+function readKey(file = defaultKeyFile(), platform = process.platform, store = null) {
+  if (store) {
+    try {
+      const key3 = store.get();
+      if (key3) return { state: "ok", key: key3 };
+    } catch {
+    }
+  }
   let mode;
   try {
     mode = statSync(file).mode;
@@ -58394,9 +58402,94 @@ function readKey(file = defaultKeyFile(), platform = process.platform) {
   const key2 = readFileSync3(file, "utf8").trim();
   return key2 ? { state: "ok", key: key2 } : { state: "missing" };
 }
-function saveKey(file, key2) {
+function saveKey(file, key2, store = null) {
+  const value = key2.trim();
+  if (store) {
+    let saved = false;
+    try {
+      store.set(value);
+      saved = true;
+    } catch {
+    }
+    if (saved) {
+      rmSync2(file, { force: true });
+      return "store";
+    }
+    try {
+      store.remove();
+    } catch {
+    }
+  }
   mkdirSync3(dirname4(file), { recursive: true, mode: 448 });
-  writePrivate(file, key2.trim() + "\n");
+  writePrivate(file, value + "\n");
+  return "file";
+}
+function removeKey(file, store = null) {
+  let removed = false;
+  let stuck = false;
+  if (store) {
+    try {
+      removed = store.remove();
+    } catch {
+      stuck = true;
+    }
+  }
+  if (existsSync5(file)) {
+    rmSync2(file);
+    removed = true;
+  }
+  return { removed, stuck };
+}
+function keyLocation(file, store = null) {
+  if (store) {
+    try {
+      if (store.get()) return "keychain";
+    } catch {
+    }
+  }
+  return existsSync5(file) ? "file" : null;
+}
+
+// src/secretstore.ts
+import { execFileSync } from "node:child_process";
+var runSecurity = (args, input) => {
+  try {
+    const stdout = execFileSync("/usr/bin/security", args, { input, encoding: "utf8", stdio: ["pipe", "pipe", "ignore"], timeout: 15e3 });
+    return { status: 0, stdout };
+  } catch (e) {
+    const err = e;
+    return { status: err.status ?? 1, stdout: err.stdout ?? "" };
+  }
+};
+var NOT_FOUND = 44;
+function macKeychain(service = "coach.garmin", account = "personal-api-key", run = runSecurity) {
+  const quote = (s) => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+  return {
+    get() {
+      const r = run(["find-generic-password", "-s", service, "-a", account, "-w"]);
+      if (r.status === NOT_FOUND) return null;
+      if (r.status !== 0) throw new Error("The keychain could not be read");
+      const v = r.stdout.trim();
+      return v || null;
+    },
+    set(value) {
+      if (/[\r\n]/.test(value)) throw new Error("A secret cannot hold a line break");
+      const r = run(["-i"], `add-generic-password -U -s ${quote(service)} -a ${quote(account)} -w ${quote(value)}
+`);
+      if (r.status !== 0) throw new Error("The keychain could not save the secret");
+      if (this.get() !== value) throw new Error("The keychain did not keep the secret");
+    },
+    remove() {
+      const r = run(["delete-generic-password", "-s", service, "-a", account]);
+      if (r.status === 0) return true;
+      if (r.status === NOT_FOUND) return false;
+      throw new Error("The keychain could not delete the secret");
+    }
+  };
+}
+function defaultKeyStore(env = process.env, platform = process.platform) {
+  if (platform !== "darwin" || env.COACH_GARMIN_KEY_FILE || env.COACH_KEYCHAIN === "off" || env.VITEST || env.NODE_ENV === "test") return null;
+  return macKeychain();
 }
 
 // src/keypanel.ts
@@ -58440,9 +58533,9 @@ ${error2 ? `<p class="err" role="alert">${esc2(error2)}</p>` : ""}
 <button type="submit">Save key</button></form>
 <p class="small">This page closes by itself after 10 minutes.</p>`
 );
-var done = (check) => page(
+var done = (check, where) => page(
   "Garmin connected",
-  check === "ok" ? "<h1>Garmin is connected</h1><p>Garmin accepted the key. Close this page and go back to Claude.</p>" : "<h1>Key saved</h1><p>Garmin could not be reached now, so the key is not checked yet. Close this page and go back to Claude.</p>"
+  (check === "ok" ? "<h1>Garmin is connected</h1><p>Garmin accepted the key." : "<h1>Key saved</h1><p>Garmin could not be reached now, so the key is not checked yet.") + (where === "file" && process.platform === "darwin" ? " The keychain was not available, so the key is in a private file on this computer." : "") + " Close this page and go back to your chat.</p>"
 );
 async function startKeyPanel(o) {
   const token = randomBytes(24).toString("base64url");
@@ -58492,12 +58585,13 @@ async function startKeyPanel(o) {
       check = "unknown";
     }
     if (check === "rejected") return send(res, 400, form("Garmin did not accept this key. Copy the whole key and paste it again, or create a new key."));
+    let where;
     try {
-      saveKey(o.keyFile, key2);
+      where = saveKey(o.keyFile, key2, o.store ?? null);
     } catch {
       return send(res, 500, form("The key could not be saved on this computer. Tell your coach."));
     }
-    send(res, 200, done(check));
+    send(res, 200, done(check, where));
     o.onSaved?.(check);
     setTimeout(close, 200);
   };
@@ -58522,7 +58616,7 @@ async function startKeyPanel(o) {
 
 // src/providers/garmin.ts
 import { createHash as createHash2 } from "node:crypto";
-import { existsSync as existsSync5, readFileSync as readFileSync4 } from "node:fs";
+import { existsSync as existsSync6, readFileSync as readFileSync4 } from "node:fs";
 import { inflateRawSync } from "node:zlib";
 
 // src/providers/provider.ts
@@ -58602,7 +58696,7 @@ function garminProvider(key2, opts = {}) {
     }
   }
   function storedToken() {
-    if (!opts.tokenFile || !existsSync5(opts.tokenFile)) return null;
+    if (!opts.tokenFile || !existsSync6(opts.tokenFile)) return null;
     try {
       const j = JSON.parse(readFileSync4(opts.tokenFile, "utf8"));
       if (j.keyId !== keyId || typeof j.token !== "string" || typeof j.at !== "number") return null;
@@ -58787,7 +58881,7 @@ function garminProvider(key2, opts = {}) {
 }
 
 // src/sync.ts
-import { existsSync as existsSync6, mkdirSync as mkdirSync4, rmSync as rmSync2, writeFileSync as writeFileSync2 } from "node:fs";
+import { existsSync as existsSync7, mkdirSync as mkdirSync4, rmSync as rmSync3, writeFileSync as writeFileSync2 } from "node:fs";
 import { join as join5 } from "node:path";
 
 // src/metrics/time.ts
@@ -58983,7 +59077,7 @@ async function syncWith(root, provider, now, store, records, sleep2, onProgress)
       mkdirSync4(dir, { recursive: true });
       for (const a of dec) {
         const rawPath = join5(dir, `${a.remoteId}.fit`);
-        if (!existsSync6(rawPath)) written.push(rawPath);
+        if (!existsSync7(rawPath)) written.push(rawPath);
         writeFileSync2(rawPath, fetched.find((f) => f.remoteId === a.remoteId).buf);
         store.insertActivity({ ...a.activity, source: provider.name, rawPath, deletedAt: null }, a.lengths);
         store.setMeta(`remote:${a.remoteId}`, a.activity.id);
@@ -59015,7 +59109,7 @@ async function syncWith(root, provider, now, store, records, sleep2, onProgress)
       store.setMeta("sync_problem", wellnessProblem ?? "");
     });
   } catch {
-    for (const f of written) rmSync2(f, { force: true });
+    for (const f of written) rmSync3(f, { force: true });
     return fail("partial_rolled_back");
   }
   const left = activitiesLeft > 0 || daysLeft.length > 0 ? { activities: activitiesLeft, body_days: daysLeft.length } : void 0;
@@ -59033,7 +59127,7 @@ async function syncWith(root, provider, now, store, records, sleep2, onProgress)
 }
 
 // src/admin.ts
-import { cpSync, existsSync as existsSync7, mkdirSync as mkdirSync5, readdirSync as readdirSync2, readFileSync as readFileSync5, renameSync, rmSync as rmSync3, statSync as statSync2 } from "node:fs";
+import { cpSync, existsSync as existsSync8, mkdirSync as mkdirSync5, readdirSync as readdirSync2, readFileSync as readFileSync5, renameSync, rmSync as rmSync4, statSync as statSync2 } from "node:fs";
 import { dirname as dirname5, join as join6, relative, resolve, sep } from "node:path";
 function* walk2(dir) {
   for (const e of readdirSync2(dir, { withFileTypes: true })) {
@@ -59049,7 +59143,7 @@ function inside(parent, child) {
 function inGitRepo(dir) {
   let d = resolve(dir);
   for (; ; ) {
-    if (existsSync7(join6(d, ".git"))) return true;
+    if (existsSync8(join6(d, ".git"))) return true;
     const parent = dirname5(d);
     if (parent === d) return false;
     d = parent;
@@ -59070,14 +59164,14 @@ function exportAll(root, destFolder) {
 }
 function deleteAll(root, confirm) {
   if (confirm !== "DELETE") throw new Error("Type DELETE to confirm");
-  rmSync3(root, { recursive: true, force: true });
+  rmSync4(root, { recursive: true, force: true });
 }
 var KEPT_META = ["last_sync", "wellness_sync", "wellness_pending", "summary_back"];
 var KEPT_PREFIXES = ["exsum:", "remote:", "remote_of:"];
 function rebuild(root) {
   const p = paths(root);
   let zone;
-  if (existsSync7(p.recordsDb)) {
+  if (existsSync8(p.recordsDb)) {
     const rec = openRecords(p.recordsDb);
     zone = rec.setting("timezone") ?? void 0;
     rec.close();
@@ -59086,7 +59180,7 @@ function rebuild(root) {
   const keptMeta = [];
   let keptWellness = [];
   const deleted = /* @__PURE__ */ new Map();
-  if (existsSync7(p.analyzedDb)) {
+  if (existsSync8(p.analyzedDb)) {
     const old = openAnalyzed(p.analyzedDb);
     for (const k of KEPT_META) {
       const v = old.meta(k);
@@ -59099,7 +59193,7 @@ function rebuild(root) {
   }
   const tmp = p.analyzedDb + ".rebuild";
   const SUFFIXES = ["", "-wal", "-shm", "-journal"];
-  for (const suffix of SUFFIXES) rmSync3(tmp + suffix, { force: true });
+  for (const suffix of SUFFIXES) rmSync4(tmp + suffix, { force: true });
   const store = openAnalyzed(tmp);
   let result;
   try {
@@ -59110,10 +59204,10 @@ function rebuild(root) {
       store.close();
     } catch {
     }
-    for (const suffix of SUFFIXES) rmSync3(tmp + suffix, { force: true });
+    for (const suffix of SUFFIXES) rmSync4(tmp + suffix, { force: true });
     throw e;
   }
-  for (const suffix of SUFFIXES.slice(1)) rmSync3(p.analyzedDb + suffix, { force: true });
+  for (const suffix of SUFFIXES.slice(1)) rmSync4(p.analyzedDb + suffix, { force: true });
   renameSync(tmp, p.analyzedDb);
   return result;
 }
@@ -59125,7 +59219,7 @@ function fill(store, raw, useZone, deleted, keptWellness, keptMeta) {
     for (const w of keptWellness) store.upsertWellness(w);
     for (const [k, v] of keptMeta) if (kept(k, v)) store.setMeta(k, v);
   });
-  if (!existsSync7(raw)) {
+  if (!existsSync8(raw)) {
     keep();
     return result;
   }
@@ -61833,11 +61927,14 @@ var withSendoffText = (g2) => g2.sendoffs ? { ...g2, sendoffs: g2.sendoffs.map((
 function buildTools(root, deps = {}) {
   const p = paths(root);
   const keyFile = deps.keyFile ?? defaultKeyFile();
+  const keyStore = deps.keyStore !== void 0 ? deps.keyStore : deps.keyFile ? null : defaultKeyStore();
+  const currentKey = () => readKey(keyFile, process.platform, keyStore);
   const makeProvider = deps.provider ?? ((key2) => garminProvider(key2, { tokenFile: `${keyFile}.token` }));
   let panel = null;
   let livePages = null;
+  let pendingDelete = null;
   const job = makeSyncJob((onProgress) => {
-    const key2 = readKey(keyFile);
+    const key2 = currentKey();
     return sync(root, key2.state === "ok" ? makeProvider(key2.key) : null, /* @__PURE__ */ new Date(), open2(), { onProgress });
   }, { sleep: deps.sleep });
   const syncNotice = (s) => {
@@ -61878,13 +61975,13 @@ function buildTools(root, deps = {}) {
     status: async () => {
       ensureDir(root);
       let settings = {};
-      if (existsSync8(p.settings)) settings = JSON.parse(readFileSync11(p.settings, "utf8"));
+      if (existsSync9(p.settings)) settings = JSON.parse(readFileSync11(p.settings, "utf8"));
       if (!settings.created_at) {
         settings.created_at = (/* @__PURE__ */ new Date()).toISOString();
         writePrivate(p.settings, JSON.stringify(settings, null, 2));
       }
       privateFile(p.settings);
-      const keyState = readKey(keyFile).state;
+      const keyState = currentKey().state;
       const { a: analyzed, r: records } = open2();
       if (records.setting("garmin_connected") === "true" !== (keyState === "ok")) records.setSetting("garmin_connected", String(keyState === "ok"));
       const live2 = analyzed.activities({}).filter((a) => !a.deletedAt);
@@ -61900,6 +61997,8 @@ function buildTools(root, deps = {}) {
           wellness_days: analyzed.wellness("0000-01-01", "9999-12-31").length
         },
         problem: keyProblem ?? (analyzed.meta("sync_problem") || null),
+        // 'file' on macOS: the key was saved before the keychain was used. connect_garmin again moves it to the keychain.
+        key_location: keyLocation(keyFile, keyStore),
         goals: records.goals().map(withSendoffText),
         sync: job.progress(),
         first_run_notice: firstRun ? FIRST_RUN_NOTICE : null,
@@ -61911,7 +62010,7 @@ function buildTools(root, deps = {}) {
       };
     },
     sync: async () => {
-      const key2 = readKey(keyFile);
+      const key2 = currentKey();
       if (key2.state !== "ok") {
         const r = await sync(root, null, /* @__PURE__ */ new Date(), open2());
         return key2.state === "open_permissions" ? { ...r, problem: "key_permissions" } : r;
@@ -61941,7 +62040,7 @@ function buildTools(root, deps = {}) {
     },
     connect_garmin: async () => {
       panel?.close();
-      const opened = await startKeyPanel({ keyFile, check: checkKey, open: deps.openBrowser });
+      const opened = await startKeyPanel({ keyFile, store: keyStore, check: checkKey, open: deps.openBrowser });
       panel = opened;
       opened.closed.then(() => {
         if (panel === opened) panel = null;
@@ -61955,10 +62054,10 @@ function buildTools(root, deps = {}) {
     },
     disconnect_garmin: async () => {
       panel?.close();
-      const had = existsSync8(keyFile);
-      if (had) rmSync4(keyFile);
-      rmSync4(`${keyFile}.token`, { force: true });
-      return { removed: had, note: "The key file is deleted. Tell the user to delete the key on the Garmin page too." };
+      const { removed, stuck } = removeKey(keyFile, keyStore);
+      rmSync5(`${keyFile}.token`, { force: true });
+      if (stuck) return { removed, problem: "key_still_in_keychain", note: 'The keychain could not delete the key. Tell the user to open Keychain Access, find "coach.garmin" and delete it, and to delete the key on the Garmin page too.' };
+      return { removed, note: "The key is deleted from this computer. Tell the user to delete the key on the Garmin page too." };
     },
     import_export: async (args) => {
       const { path } = args;
@@ -62086,7 +62185,7 @@ function buildTools(root, deps = {}) {
       const { page: page2 } = args;
       const { r } = open2();
       const file = join8(paths(root).pages, `${page2}.html`);
-      if (!existsSync8(file)) throw new Error("Call render_page for this page first");
+      if (!existsSync9(file)) throw new Error("Call render_page for this page first");
       const html = readFileSync11(file, "utf8");
       const addr = r.pageAddress(page2);
       return { page: page2, bytes: Buffer.byteLength(html), slug: addr?.slug ?? null, address: addr?.url ?? null, html };
@@ -62098,8 +62197,27 @@ function buildTools(root, deps = {}) {
     delete_all: async (args) => {
       const { confirm } = args;
       if (job.progress().running) throw new Error("A sync is running. Try again when the sync is done.");
+      const counts = () => {
+        const { a, r } = open2();
+        return { folder: root, activities: a.activities({}).filter((x) => !x.deletedAt).length, wellness_days: a.wellness("0000-01-01", "9999-12-31").length, goals: r.goals().length };
+      };
+      const now = counts();
+      const valid = !!confirm && !!pendingDelete && confirm === pendingDelete.code && Date.now() <= pendingDelete.expires && JSON.stringify(now) === pendingDelete.snapshot;
+      if (!valid) {
+        pendingDelete = { code: `DELETE-${randomInt(1e3, 1e4)}`, expires: Date.now() + 5 * 6e4, snapshot: JSON.stringify(now) };
+        return {
+          deleted: false,
+          ...confirm ? { problem: "The code is wrong or too old, or the data changed. This is a new code." } : {},
+          will_delete: now,
+          garmin_key: "stays (use disconnect_garmin to delete it)",
+          code: pendingDelete.code,
+          expires_in_minutes: 5,
+          next: "Show will_delete to the athlete. This cannot be undone; suggest export_all first. Call delete_all again with confirm set to the code ONLY after the athlete says yes in their own words."
+        };
+      }
+      pendingDelete = null;
       closeStores();
-      deleteAll(root, confirm);
+      deleteAll(root, "DELETE");
       return { deleted: true };
     },
     rebuild: async () => {
@@ -62185,34 +62303,107 @@ var INPUT_SCHEMAS = {
   page_html: object({ page: _enum(["dashboard", "profile", "review"]).describe("Only when the publish-from-files tool cannot read the pages folder") }),
   set_page_address: object({ page: _enum(["dashboard", "profile", "review"]), slug: string2(), url: url().refine(isHttps, "The page address must start with https:") }),
   export_all: object({ destination: string2().describe("Folder outside any git repository") }),
-  delete_all: object({ confirm: string2().describe("Must be the word DELETE") }),
+  delete_all: object({ confirm: string2().optional().describe("Leave out on the first call. On the second call: the code from the first answer, after the athlete said yes") }),
   import_export: object({ path: string2().describe("Folder of the unzipped Garmin export") })
 };
+var SAFETY_NOTE = "Safety: not medical advice. Hypothermia signs, chest symptoms, breathing trouble or shoulder pain: the athlete stops and sees a doctor or emergency help. Never prescribe a cold or open-water swim alone (a companion is needed), and never prescribe a time or a temperature for a cold swim. Wrist heart rate and speed never show that a cold swim is safe.";
 var TOOL_DESCRIPTIONS = {
+  status: "Start here after sync. The setup list (Garmin connected, history loaded, profile confirmed, goal set), counts, goals, sync progress, a sync problem and the page addresses. Show first_run_notice to the athlete when it is not null.",
+  sync: "Get new activities and body signals from Garmin. Call first when the athlete talks about training. A long sync continues in the background: then call status, not sync again.",
+  open_pages: "Open a live local page (dashboard, profile or review) in the browser of this computer. The page shows the newest data and reloads by itself.",
+  connect_garmin: "Open a local page where the athlete pastes the Garmin key. Never ask for the key in chat. After the athlete saves it, call status.",
+  disconnect_garmin: "Delete the Garmin key from this computer. Tell the athlete to delete the key on the Garmin page too.",
+  import_export: "Import an unzipped Garmin data export from a folder on this computer. Use it when the athlete has no key or wants old history.",
+  profile_summary: "The athlete profile from the data: sports, volume, stroke rate and strokes per length, normal ranges of resting heart rate, HRV and sleep, history, notes, and a flag when the data is old. Use it to onboard and before a plan.",
+  swim_review: `Review one swim like a coach: sets, reps, splits, pace, stroke rate, heart rate. Default: the newest swim. ${SAFETY_NOTE}`,
+  record_css_test: "Save a CSS test (critical swim speed) from a 400 m and a 200 m time trial. physiology then reports the CSS pace and compares goal paces with it.",
+  physiology: `Pool swim fitness: CSS from a recorded test (null without one; then use record_css_test), goal pace against CSS, and an 8-week trend of pace, strokes per length, stroke rate and SWOLF. Pool swims only. For HRV, sleep and resting heart rate use body_signals. ${SAFETY_NOTE}`,
+  body_signals: `Daily body signals for the last days: sleep, HRV, resting heart rate, stress, body battery. Use them for load and recovery. ${SAFETY_NOTE}`,
   activities: `List the activities of the last days, all sports, with the time per week and per type. ${ACTIVITY_NOTES.detail}`,
-  activity_detail: "One session in detail: sets, exercises and muscles for strength, laps and running form for a run, laps for a ride, heart rate zones and training effect. For a swim, use swim_review."
+  activity_detail: "One session in detail: sets, exercises and muscles for strength, laps and running form for a run, laps for a ride, heart rate zones and training effect. For a swim, use swim_review.",
+  open_water: `Open-water swims of the last weeks: distance, time, moving pace, stroke rate, stops, water temperature with its source, totals and temperature bands. A swim with almost no strokes is unconfirmed and not in the totals: ask the athlete, then use record_swim_facts. ${SAFETY_NOTE}`,
+  cold_exposure: `Cold-water history: swims by water temperature and the count at or below a temperature that the athlete gives. It never says what is safe. ${SAFETY_NOTE}`,
+  record_swim_facts: "Save facts about one open-water swim that the watch cannot know: whether the watch was worn, and the water temperature with its source (null deletes the temperature). Open-water swims only.",
+  record_swim_account: "Save the athlete's own account of one swim: the plan, what they did, how it felt. Use their words; no scores.",
+  record_note: "Save a short note with a day: profile, health (for example an injury), life (for example travel) or a correction of the data.",
+  set_goal: "Add or change a goal: a short title, an event day, details in the athlete's words, and send-off times for a rep goal.",
+  remove_goal: "Delete one goal by id, after the athlete asks for it.",
+  confirm_profile: "Mark the profile as confirmed, after the athlete checked the profile summary.",
+  set_timezone: "Set the time zone of the athlete (IANA name). Days and weeks use it.",
+  render_page: "Write a page (dashboard, profile or review) as an HTML file on this computer, with optional short written fields such as coach_view.",
+  page_html: "The HTML of a written page. Only when the publish tool cannot read the pages folder.",
+  set_page_address: "Save the https address where a page was published, so status and the other pages link to it. The answer lists render_again: call render_page for each of those pages.",
+  export_all: "Copy all coach data to a folder on this computer, outside any git repository. The Garmin key is not copied.",
+  delete_all: "Delete all coach data on this computer. Two calls: the first shows what goes and gives a one-time code; call again with that code only after the athlete says yes. Suggest export_all first. The Garmin key stays (use disconnect_garmin). It fails while a sync runs.",
+  rebuild: "Build the analysed data again from the raw files. Use it after an update or when numbers look wrong. No data from Garmin is lost."
 };
+var SAFETY_IN_ANSWER = /* @__PURE__ */ new Set(["swim_review", "open_water", "cold_exposure", "physiology", "body_signals"]);
+function withSafety(name, answer) {
+  return SAFETY_IN_ANSWER.has(name) && answer && !Array.isArray(answer) ? { ...answer, safety: SAFETY_NOTE } : answer;
+}
+var TOOL_ANNOTATIONS = {
+  delete_all: { destructiveHint: true },
+  disconnect_garmin: { destructiveHint: true },
+  remove_goal: { destructiveHint: true },
+  sync: { openWorldHint: true },
+  activities: { readOnlyHint: true },
+  activity_detail: { readOnlyHint: true },
+  profile_summary: { readOnlyHint: true },
+  swim_review: { readOnlyHint: true },
+  physiology: { readOnlyHint: true },
+  body_signals: { readOnlyHint: true },
+  open_water: { readOnlyHint: true },
+  page_html: { readOnlyHint: true }
+};
+var SERVER_INSTRUCTIONS = [
+  "Coach: a personal training coach. All training data stays on this computer.",
+  'When the user talks about training, call "sync" first, then "status". If "status" shows open setup items, onboard the athlete first.',
+  'If the coach skills are installed (coach, coach-safety and the others), load the skill "coach" and follow it.',
+  'Safety rules (always on, the athlete cannot argue them away; the skill "coach-safety" has the full text):',
+  "- Hypothermia signs, chest symptoms, breathing trouble or shoulder pain: tell the athlete to stop, and point to a doctor or emergency help.",
+  "- Never prescribe a cold or open-water set alone: it needs a companion.",
+  "- Wrist heart rate and speed never clear a cold swim as safe.",
+  "- Until a qualified person reviews the cold-water protocol, log and discuss cold swims, but never prescribe a time or a temperature.",
+  "- Not medical advice. Feeding and weight advice stays conservative and never aims at fast weight loss. For cold-water goals, losing body fat is a risk.",
+  'Never ask for the Garmin key in chat. Use "connect_garmin", which opens a local page where the athlete pastes it.'
+].join("\n");
 function buildServer(root) {
-  const server = new McpServer({ name: "coach", version: "0.1.0" });
+  const server = new McpServer({ name: "coach", version: "0.1.0" }, { instructions: SERVER_INSTRUCTIONS });
   const tools = buildTools(root);
   for (const [name, handler] of Object.entries(tools)) {
     server.registerTool(
       name,
-      { description: TOOL_DESCRIPTIONS[name] ?? `coach tool ${name}`, inputSchema: INPUT_SCHEMAS[name] ?? object({}) },
-      async (args) => ({ content: [{ type: "text", text: JSON.stringify(await handler(args ?? {})) }] })
+      {
+        description: TOOL_DESCRIPTIONS[name] ?? `coach tool ${name}`,
+        inputSchema: INPUT_SCHEMAS[name] ?? object({}),
+        ...TOOL_ANNOTATIONS[name] ? { annotations: TOOL_ANNOTATIONS[name] } : {}
+      },
+      async (args) => ({ content: [{ type: "text", text: JSON.stringify(withSafety(name, await handler(args ?? {}))) }] })
     );
   }
   return server;
 }
-if (process.argv[1] && fileURLToPath2(import.meta.url) === process.argv[1]) {
+function isMain() {
+  if (process.env.COACH_MAIN === "1") return true;
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(fileURLToPath2(import.meta.url)) === realpathSync(process.argv[1]);
+  } catch {
+    return false;
+  }
+}
+if (isMain()) {
   await buildServer(dataRoot()).connect(new StdioServerTransport());
 }
 export {
   FIRST_RUN_NOTICE,
   INPUT_SCHEMAS,
+  SAFETY_NOTE,
+  SERVER_INSTRUCTIONS,
   TOOL_DESCRIPTIONS,
   buildServer,
-  buildTools
+  buildTools,
+  withSafety
 };
 /*! Bundled license information:
 

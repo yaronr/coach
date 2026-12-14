@@ -1,0 +1,50 @@
+{
+  "$schema": "https://raw.githubusercontent.com/modelcontextprotocol/mcpb/main/schemas/mcpb-manifest-v0.4.schema.json",
+  "manifest_version": "0.4",
+  "name": "coach",
+  "display_name": "Coach",
+  "version": "0.1.0",
+  "description": "A personal AI coach. It reads your Garmin data on your own computer, reviews your sessions and plans your training.",
+  "long_description": "Coach runs on your own computer. Your training data stays in the folder .coach in your home folder. Nothing goes to a server of this project. Swimming comes first. To get the full coach, also add the coach skills (the zip files on the same release page) in the Skills settings of Claude.",
+  "author": {
+    "name": "yaronr",
+    "url": "https://github.com/yaronr"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yaronr/coach"
+  },
+  "homepage": "https://github.com/yaronr/coach",
+  "support": "https://github.com/yaronr/coach/issues",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "keywords": [
+    "coach",
+    "training",
+    "swimming",
+    "garmin",
+    "fitness"
+  ],
+  "server": {
+    "type": "node",
+    "entry_point": "server/server.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/server.mjs"
+      ],
+      "env": {
+        "COACH_MAIN": "1"
+      }
+    }
+  },
+  "tools_generated": true,
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32"
+    ],
+    "runtimes": {
+      "node": ">=22.13.0"
+    }
+  }
+}

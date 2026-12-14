@@ -11,6 +11,17 @@ Swimming comes first.
 
 ## Install
 
+### Claude Desktop (no technical steps)
+
+1. Open the [latest release](https://github.com/yaronr/coach/releases/latest).
+2. Download `coach.mcpb` and open it. Claude Desktop asks you to install
+   Coach. Click Install.
+3. Download the `coach-skill-*.zip` files. In Claude, open the Skills
+   settings and upload each zip file as a skill. Code execution must be on.
+4. In a new chat, say "Hi coach".
+
+### Claude Code
+
 You need Claude Code and [Node.js](https://nodejs.org) (the current LTS version).
 In Claude Code, type:
 

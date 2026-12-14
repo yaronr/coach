@@ -192,7 +192,7 @@ test('an old records.db without css_test gets the table, export_all copies it, d
   const copy = new DatabaseSync(join(dest, 'records.db'));
   expect(copy.prepare('SELECT t400_s, t200_s FROM css_test').all()).toEqual([{ t400_s: 400, t200_s: 180 }]);
   copy.close();
-  await tools.delete_all!({ confirm: 'DELETE' });
+  await tools.delete_all!({ confirm: ((await tools.delete_all!({})) as any).code });
   expect(existsSync(root)).toBe(false);
   expect(((await tools.physiology!({})) as any).css).toBeNull();
 });

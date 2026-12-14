@@ -29,7 +29,7 @@ test('first-run notice shows once and again after delete_all', async () => {
   const { callTool } = setup();
   expect((await callTool('status', {})).first_run_notice).toContain('passes through Anthropic');
   expect((await callTool('status', {})).first_run_notice).toBeNull();
-  await callTool('delete_all', { confirm: 'DELETE' });
+  await callTool('delete_all', { confirm: (await callTool('delete_all', {})).code });
   expect((await callTool('status', {})).first_run_notice).toContain('passes through Anthropic');
 });
 test('set_goal stores send-offs and keeps them on update without send-offs', async () => {
@@ -113,10 +113,38 @@ test('200 status calls do not grow the number of open files', async () => {
   for (let i = 0; i < 200; i++) await callTool('status', {});
   expect(open() - before).toBeLessThan(10);
 });
+test('delete_all needs two calls: a preview with a one-time code, then that code', async () => {
+  const { root, callTool } = setup();
+  await callTool('confirm_profile', {});
+  const preview = await callTool('delete_all', {});
+  expect(preview.deleted).toBe(false);
+  expect(preview.code).toMatch(/^DELETE-\d{4}$/);
+  expect(preview.will_delete).toMatchObject({ folder: root, activities: 0, goals: 0 });
+  expect(existsSync(root)).toBe(true);
+  // The old one-word confirm and a wrong code delete nothing, and the wrong code ends the old one.
+  expect((await callTool('delete_all', { confirm: 'DELETE' })).deleted).toBe(false);
+  expect((await callTool('delete_all', { confirm: preview.code })).deleted).toBe(false);
+  expect(existsSync(root)).toBe(true);
+  const fresh = await callTool('delete_all', {});
+  expect((await callTool('delete_all', { confirm: fresh.code })).deleted).toBe(true);
+  expect(existsSync(root)).toBe(false);
+  // A code works once.
+  expect((await callTool('delete_all', { confirm: fresh.code })).deleted).toBe(false);
+});
+test('a delete_all code is no good when the data changed after the preview', async () => {
+  const { root, callTool } = setup();
+  const preview = await callTool('delete_all', {});
+  await callTool('set_goal', { title: 'New goal' });
+  const r = await callTool('delete_all', { confirm: preview.code });
+  expect(r.deleted).toBe(false);
+  expect(r.will_delete.goals).toBe(1);
+  expect(existsSync(root)).toBe(true);
+  expect((await callTool('delete_all', { confirm: r.code })).deleted).toBe(true);
+});
 test('stores are reopened after delete_all and the tools still work', async () => {
   const { root, callTool } = setup();
   await callTool('confirm_profile', {});
-  await callTool('delete_all', { confirm: 'DELETE' });
+  await callTool('delete_all', { confirm: (await callTool('delete_all', {})).code });
   expect(existsSync(root)).toBe(false);
   expect((await callTool('status', {})).setup.profile_confirmed).toBe(false);
 });
@@ -169,4 +197,16 @@ test('set_goal with id keeps day and details when they are omitted', async () =>
   const g = (await callTool('set_goal', { title: 'Reps', day: '2027-05-01', details: '20 on 2:10' })).goal;
   const u = (await callTool('set_goal', { id: g.id, title: 'Reps', sendoffs: [{ reps: 20, sendoff_s: 130 }] })).goal;
   expect(u).toMatchObject({ day: '2027-05-01', details: '20 on 2:10', sendoffs: [{ reps: 20, sendoffS: 130 }] });
+});
+test('every tool has its own description, and advice tools carry the safety text', async () => {
+  const { TOOL_DESCRIPTIONS, SAFETY_NOTE, withSafety } = await import('../src/index.js');
+  const names = Object.keys(buildTools(mkdtempSync(join(tmpdir(), 'coach-desc-'))));
+  expect(names.filter((n) => !TOOL_DESCRIPTIONS[n])).toEqual([]);
+  expect(Object.keys(TOOL_DESCRIPTIONS).filter((n) => !names.includes(n))).toEqual([]);
+  for (const n of ['swim_review', 'open_water', 'cold_exposure', 'physiology', 'body_signals']) {
+    expect(TOOL_DESCRIPTIONS[n]).toContain(SAFETY_NOTE);
+    expect((withSafety(n, { x: 1 }) as any).safety).toBe(SAFETY_NOTE);
+  }
+  expect(SAFETY_NOTE).toMatch(/never prescribe a time or a temperature/);
+  expect((withSafety('status', { x: 1 }) as any).safety).toBeUndefined();
 });

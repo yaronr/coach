@@ -51,3 +51,6 @@ plugin/server/node_modules/
 *.sqlite
 .coach/
 *.token
+
+# release files built by publish/build-mcpb.sh
+/release/

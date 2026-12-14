@@ -38,7 +38,7 @@ import { makeSyncJob, type SyncProgress } from './syncjob.js';
 import type { PageName } from './pages/engine.js';
 
 export const FIRST_RUN_NOTICE =
-  'What you discuss with the coach and every published page passes through Anthropic. ' +
+  'What you discuss with the coach and every published page passes through the company that runs your AI app (for example Anthropic, OpenAI or Google). ' +
   'The server sends summaries, never raw samples.';
 
 const withSendoffText = <G extends { sendoffs?: { reps: number; sendoffS: number }[] }>(g: G): G =>

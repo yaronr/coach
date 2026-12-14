@@ -23,14 +23,14 @@ test('status reports an empty setup list on a new data root', async () => {
   const r = await callTool('status', {});
   expect(r.setup).toEqual({ garmin_connected: false, history_loaded: false,
     profile_confirmed: false, goal_set: false });
-  expect(r.first_run_notice).toContain('passes through Anthropic');
+  expect(r.first_run_notice).toContain('passes through the company that runs your AI app');
 });
 test('first-run notice shows once and again after delete_all', async () => {
   const { callTool } = setup();
-  expect((await callTool('status', {})).first_run_notice).toContain('passes through Anthropic');
+  expect((await callTool('status', {})).first_run_notice).toContain('passes through the company that runs your AI app');
   expect((await callTool('status', {})).first_run_notice).toBeNull();
   await callTool('delete_all', { confirm: (await callTool('delete_all', {})).code });
-  expect((await callTool('status', {})).first_run_notice).toContain('passes through Anthropic');
+  expect((await callTool('status', {})).first_run_notice).toContain('passes through the company that runs your AI app');
 });
 test('set_goal stores send-offs and keeps them on update without send-offs', async () => {
   const { callTool } = setup();

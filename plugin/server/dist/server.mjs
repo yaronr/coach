@@ -61922,7 +61922,7 @@ function makeSyncJob(round5, o = {}) {
 }
 
 // src/index.ts
-var FIRST_RUN_NOTICE = "What you discuss with the coach and every published page passes through Anthropic. The server sends summaries, never raw samples.";
+var FIRST_RUN_NOTICE = "What you discuss with the coach and every published page passes through the company that runs your AI app (for example Anthropic, OpenAI or Google). The server sends summaries, never raw samples.";
 var withSendoffText = (g2) => g2.sendoffs ? { ...g2, sendoffs: g2.sendoffs.map((o) => ({ ...o, sendoffSText: fmtDuration(o.sendoffS) })) } : g2;
 function buildTools(root, deps = {}) {
   const p = paths(root);

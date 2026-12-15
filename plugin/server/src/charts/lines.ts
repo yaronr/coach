@@ -19,6 +19,11 @@ export function lineChart(o: LineOpts): string {
     inner += `<line class="goal" x1="${L}" x2="${W - RT}" y1="${f1(y(o.goal.v))}" y2="${f1(y(o.goal.v))}"/>` +
       `<text class="ax strong" x="${W - RT + 6}" y="${f1(y(o.goal.v) + 3.5)}">${o.goal.label.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`;
   }
+  // A point with no neighbour has no line, so it gets a dot. The last point has its own dot.
+  const lastI = o.pts.reduce((m: number, v, i) => (v === null ? m : i), -1);
+  o.pts.forEach((v, i) => {
+    if (v !== null && i !== lastI && (o.pts[i - 1] ?? null) === null && (o.pts[i + 1] ?? null) === null) inner += `<circle class="dot" cx="${f1(x(i))}" cy="${f1(y(v))}" r="4"/>`;
+  });
   inner += polylines(x, y, o.pts) + dots(x, y, o.pts, o.tips) + endDot(x, y, o.pts) + xlab(x, o.xLabels);
   return chartCard(o, inner, o.legend.map((k) => key(k.cls, k.text)).join(''), o.table);
 }

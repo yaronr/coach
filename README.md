@@ -87,9 +87,11 @@ training. It updates by itself while you talk. If you do not want this, say
 "do not open the dashboard by itself". These screenshots use made-up demo
 data.
 
-**Today:** body signals, your goal and your training trends.
+**Today:** body signals, your goal and your training trends. Pool swimmers also
+get freestyle charts: SWOLF, stroke rate, strokes per length and pace. Other
+strokes and drills do not count there.
 
-![The Today page with body gauges, goal progress and training charts](media/dashboard.png)
+![The Today page with body gauges, goal progress, training charts and freestyle charts](media/dashboard.png)
 
 **Last swim:** a review of your newest swim, rep by rep.
 

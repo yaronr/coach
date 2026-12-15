@@ -20,14 +20,33 @@ test.each(['swimmer', 'empty', 'runner'] as const)('dashboard for fixture %s mat
 test.each(['swimmer', 'empty', 'runner'] as const)('profile for fixture %s matches the stored file', async (f) => {
   await expect(render(makeRoot(f), 'profile')).toMatchFileSnapshot(`./golden/profile-${f}.html`);
 });
-test('the swimmer dashboard shows gauges with verdicts, four charts and bars', () => {
+test('the swimmer dashboard shows gauges with verdicts, trend charts, freestyle charts and bars', () => {
   const html = render(makeRoot('swimmer'), 'dashboard');
   expect(html).toMatch(/chip (ok|low|high|up)">(Normal|Low|High)</);
   expect(html).not.toMatch(/Below range|In range|Above range/);
-  expect(html.match(/<article class="card chart">/g)).toHaveLength(3); // pace is an empty state: no rep sets
+  expect(html.match(/<article class="card chart">/g)).toHaveLength(7); // 3 trends (pace is an empty state: no rep sets) and 4 freestyle charts
   expect(html).toContain('class="bar"');
   expect(html).toContain('Body today');
   expect(html).not.toContain('Showing data up to');
+});
+test('freestyle charts: own section, no double tiles, none without pool swims', () => {
+  const html = render(makeRoot('swimmer'), 'dashboard');
+  expect(html).toContain('<h2>Freestyle in the 25 m pool</h2>');
+  for (const t of ['SWOLF', 'Stroke rate', 'Strokes per length', 'Freestyle pace']) expect(html).toContain(`">${t}</h3>`);
+  expect(html).not.toContain('<span>Stroke rate</span>');
+  for (const f of ['empty', 'runner'] as const) {
+    const other = render(makeRoot(f), 'dashboard');
+    expect(other).not.toContain('Freestyle in the');
+    expect(other).toContain('<span>Stroke rate</span>');
+  }
+});
+test('a swimmer of mostly another stroke keeps the tiles of that stroke', () => {
+  const root = makeRoot('swimmer');
+  for (let k = 0; k < 5; k++) addRepSwim(root, `b${k}`, `2027-04-0${k + 1}`, 40, () => 28, { stroke: 'breaststroke' });
+  const html = render(root, 'dashboard');
+  expect(html).toContain('<h2>Freestyle in the 25 m pool</h2>');
+  expect(html).toContain('<span>Stroke rate</span>');
+  expect(html).toContain('breaststroke, 800 lengths');
 });
 test('the empty athlete sees the setup list and no gauge verdict', () => {
   const html = render(makeRoot('empty'), 'dashboard');

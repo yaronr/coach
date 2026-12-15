@@ -32,7 +32,7 @@ CSS is the threshold pace, the swim stand-in for lactate threshold.
 
 ## Stroke efficiency
 Numbers: `strokesPerLength`, `strokeRate`, `swolf`, `strokeM`.
-- Compare only the same pool length and stroke.
+- Compare only the same pool length and stroke. The dashboard charts freestyle.
 - At the same pace, a lower `swolf` is better.
 - Read `main.efficiency` in `swim_review`:
   - Pace fades and `more_strokes`: the stroke gets shorter. Possible cause: technique or strength when tired.
@@ -40,7 +40,7 @@ Numbers: `strokesPerLength`, `strokeRate`, `swolf`, `strokeM`.
   - `fewer_strokes` or `rises`: say what changed; ask if it was on purpose.
   - Both `steady`: good.
   - `no_data`: say "not enough data".
-  A drift shows what changed, not why. Ask about the cause; never state it as a fact.
+  A drift shows what changed, not why. Ask about the cause.
 - `physiology` `weeks` and `trend` read the same way.
 
 `aerobicEffect` and `anaerobicEffect` are Garmin estimates from wrist heart rate, a guide only.

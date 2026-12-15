@@ -9,6 +9,7 @@ import { fmtPace, repGroups, repsOf } from '../metrics/reps.js';
 import { loadSeries, loadTrend } from '../metrics/load.js';
 import { normalRange, position, type Range } from '../metrics/range.js';
 import { longestSwimByMonth, median, mostCommon, strokeStats, weeklySwimKm } from '../metrics/swim.js';
+import { freestyleTrend, type FreestyleNumbers, type FreestyleTrend } from '../metrics/freestyle.js';
 import { coldRecord } from '../metrics/cold.js';
 import { BANDS } from '../metrics/openwater.js';
 import { addDays, daysBetween, localDay } from '../metrics/time.js';
@@ -185,18 +186,56 @@ function coldCard(c: Ctx): string {
     '<p class="hint">A record of logged swims, not a measure of acclimation.</p>';
 }
 
-function tiles(c: Ctx): string {
+const poolName = (m: number) => (Math.abs(m - 22.86) < 0.1 ? '25 yd' : `${round(m, 2)} m`);
+
+/** Four charts of the same freestyle lengths, so the athlete reads SWOLF together with its parts and the pace. */
+function freestyleSection(c: Ctx, t: FreestyleTrend | null): string {
+  if (!t) return '';
+  const pool = poolName(t.poolLengthM), labels = weekLabels(t.weeks.map((w) => w.week), c, true);
+  const lastI = t.weeks.reduce((m, w, i) => (w.n ? i : m), 0), lastW = t.weeks[lastI]!;
+  const unit = lastW.partial && !c.stale ? 'this week' : `week of ${dayLabel(lastW.week)}`;
+  const card = (id: string, title: string, what: string, pick: (n: FreestyleNumbers) => number, fmt: (v: number) => string, pace = false) => {
+    const vals = t.weeks.map((w) => (w.n ? pick(w.n) : null)), have = vals.filter((v): v is number => v !== null);
+    const yMin = Math.max(0, Math.floor(Math.min(...have)) - 1);
+    let yMax = Math.ceil(Math.max(...have)) + 1;
+    if ((yMax - yMin) % 2) yMax++;
+    const ax = pace ? paceAxis(have) : { yMin, yMax, yTicks: [yMin, (yMin + yMax) / 2, yMax], tickFmt: String };
+    const { first, last } = t;
+    const finding = first && last ? `First 4 weeks ${fmt(pick(first))}, last 4 weeks ${fmt(pick(last))}.` +
+      (id === 'c-fr-swolf' ? ` Pace ${fmtPace(first.pace100S)}, then ${fmtPace(last.pace100S)}.` : '') : '';
+    return withFinding(lineChart({
+      id, title, value: fmt(vals[lastI]!), unit,
+      pts: pace ? vals.map((v) => (v === null ? null : -v)) : vals,
+      tips: t.weeks.map((w, i) => `Week of ${dayLabel(w.week)}: ${vals[i] === null ? 'not enough lengths' : `${fmt(vals[i]!)}, ${plural(w.lengths, 'length')}`}`),
+      xLabels: labels, yMin: ax.yMin, yMax: ax.yMax, yTicks: ax.yTicks, tickFmt: ax.tickFmt,
+      legend: [{ cls: 'k-line', text: what }],
+      table: { head: ['Week', title, 'Lengths'], rows: t.weeks.map((w, i) => [dayLabel(w.week), vals[i] === null ? '–' : fmt(vals[i]!), w.lengths]) },
+    }), finding);
+  };
+  const one = (v: number) => String(round(v, 1));
+  return `<h2>Freestyle in the ${esc(pool)} pool</h2><div class="grid2">` +
+    card('c-fr-swolf', 'SWOLF', 'Seconds plus strokes for one length', (n) => n.swolf, one) +
+    card('c-fr-rate', 'Stroke rate', 'Strokes per minute, watch arm', (n) => n.strokeRate, one) +
+    card('c-fr-spl', 'Strokes per length', 'Strokes for one length, watch arm', (n) => n.strokesPerLength, one) +
+    card('c-fr-pace', 'Freestyle pace', 'Per 100 m, without rest', (n) => n.pace100S, fmtPace, true) + '</div>' +
+    '<p class="hint">Freestyle only. Other strokes, drills and other pool lengths do not count.' +
+    (t.leftOut > 0 ? ` ${plural(t.leftOut, 'odd length')} left out.` : '') +
+    ' At the same pace, a lower SWOLF is better. A drill without the drill mode of the watch can still count.</p>';
+}
+
+function tiles(c: Ctx, fr: FreestyleTrend | null): string {
   const months = longestSwimByMonth(c.acts, c.asOf, c.zone, 6);
   const best = months.reduce<number | null>((m, x) => (x.hours !== null && (m === null || x.hours > m) ? x.hours : m), null);
   const pool = c.acts.filter((x) => x.sport === 'swim_pool' && x.startUtc >= addDays(c.asOf, -60));
   const st = strokeStats(c.acts, c.a.lengths(pool.map((x) => x.id)), c.asOf, c.zone);
   const bb = c.a.wellness(addDays(c.asOf, -2), c.asOf).map((w) => w.bodyBattery).filter((v): v is number => v !== null).pop();
   const t = (label: string, big: string, note: string) => `<article class="card tile"><span>${esc(label)}</span><b>${esc(big)}</b><span>${esc(note)}</span></article>`;
-  const poolName = st ? (Math.abs(st.poolLengthM - 22.86) < 0.1 ? '25 yd' : `${round(st.poolLengthM, 2)} m`) : '';
+  const charted = fr !== null && (st === null || st.stroke === 'freestyle');
   return '<div class="tiles">' + [
     t('Longest swim, 6 months', best === null ? '–' : fmtHM(best), best === null ? 'No swims' : ''),
+    ...(charted ? [] : [
     st ? t('Stroke rate', `${round(st.strokeRate)} /min`, `${st.stroke}, ${plural(st.lengths, 'length')}`) : t('Stroke rate', '–', 'Not enough data'),
-    st ? t(`Strokes per ${poolName}`, String(round(st.strokesPerLength, 1)), `${st.stroke}, ${plural(st.lengths, 'length')}`) : t('Strokes per length', '–', 'Not enough data'),
+    st ? t(`Strokes per ${poolName(st.poolLengthM)}`, String(round(st.strokesPerLength, 1)), `${st.stroke}, ${plural(st.lengths, 'length')}`) : t('Strokes per length', '–', 'Not enough data')]),
     t('Pace at steady heart rate', '–', 'Not available yet'),
     bb === undefined ? t('Body Battery', '–', 'Needs the Garmin API') : t('Body Battery', String(Math.round(bb)), "Garmin's estimate"),
   ].join('') + '</div>';
@@ -280,6 +319,7 @@ function paceChart(c: Ctx): string {
 export function buildDashboard(c: Ctx, written: Record<string, string> = {}): { html: Record<string, string>; text: Record<string, string> } {
   const setup = setupHtml(c);
   const text = { body_title: c.stale ? `Body on ${dayLabel(c.asOf)}` : 'Body today' };
+  const fr = freestyleTrend(c.acts, (ids) => c.a.lengths(ids), c.asOf, c.zone);
   const html = {
     setup: setup.list, next_action: setup.next,
     body: '<div class="grid3">' +
@@ -288,8 +328,8 @@ export function buildDashboard(c: Ctx, written: Record<string, string> = {}): { 
       bodyGauge(c, { label: 'Sleep', unit: 'hours', pick: 'sleepH', decimals: 1, concern: 'below', needNights: 5 }) + '</div>',
     goal: goalHtml(c), readiness: readinessCard(c, written),
     charts: '<div class="grid2">' + volumeChart(c) + longestChart(c) + loadChart(c) +
-      paceChart(c) + '</div>' + coldCard(c),
-    tiles: tiles(c),
+      paceChart(c) + '</div>' + freestyleSection(c, fr) + coldCard(c),
+    tiles: tiles(c, fr),
   };
   return { html, text };
 }

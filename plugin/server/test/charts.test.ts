@@ -61,3 +61,10 @@ test('the line chart has the right-side axis, the band and the end dot', () => {
 test('no chart output contains "<script" or "http"', () => {
   for (const c of [gauge(hrvGauge), barChart(vol), lineChart(line), sparkline([1, 2, 3]), emptyChart('t', 'm', 'n')]) expect(c).not.toMatch(/<script|http/);
 });
+
+test('a point between two gaps gets a dot', () => {
+  const o = { id: 'i', title: 'T', value: '1', unit: '', tips: ['a', 'b', 'c', 'd', 'e'], xLabels: ['', '', '', '', ''], yMin: 0, yMax: 2, yTicks: [0, 1, 2], legend: [], table: { head: ['x'], rows: [] } };
+  const n = (pts: (number | null)[]) => (lineChart({ ...o, pts }).match(/class="dot"/g) ?? []).length;
+  expect(n([1, null, 1, null, 1])).toBe(3);
+  expect(n([1, 1, 1, 1, 1])).toBe(1);
+});

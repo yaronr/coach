@@ -1,4 +1,5 @@
 import type { Activity, Length } from '../types.js';
+import { NOISY } from './css.js';
 import { addDays, localDay, weekStart } from './time.js';
 
 const isSwim = (a: Activity) => !a.deletedAt && (a.sport === 'swim_pool' || a.sport === 'swim_open');
@@ -54,7 +55,7 @@ export function mostCommon<T>(items: T[]): T | null {
   return best;
 }
 
-/** Coach judgement: pool swims of the last 8 weeks, one stroke, one pool length; below 40 lengths gives null. */
+/** Coach judgement: pool swims of the last 8 weeks, one stroke (never drills), one pool length; below 40 lengths gives null. */
 export function strokeStats(acts: Activity[], lengths: Length[], today: string, zone: string): StrokeStats | null {
   const from = addDays(today, -56);
   const byId = new Map<string, { a: Activity; day: string }>();
@@ -63,7 +64,7 @@ export function strokeStats(acts: Activity[], lengths: Length[], today: string, 
     const day = localDay(a.startUtc, a.utcOffsetMin, zone);
     if (day >= from && day <= today) byId.set(a.id, { a, day });
   }
-  const cand = lengths.filter((l) => l.active && l.stroke !== null && byId.has(l.activityId));
+  const cand = lengths.filter((l) => l.active && l.stroke !== null && !NOISY.has(l.stroke) && byId.has(l.activityId));
   const stroke = mostCommon(cand.map((l) => l.stroke as string));
   if (stroke === null) return null;
   const ofStroke = cand.filter((l) => l.stroke === stroke);

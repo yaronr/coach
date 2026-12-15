@@ -1,4 +1,5 @@
 import type { Activity, Length } from '../types.js';
+import { NOISY } from './css.js';
 import { daysBetween, localDay } from './time.js';
 import { median, mostCommon } from './swim.js';
 import { repGroups, repsOf, type RepSet } from './reps.js';
@@ -63,7 +64,7 @@ export function readiness(target: GoalTarget, acts: Activity[], lengthsOf: (ids:
   if (target.reps !== null && target.repM !== null) {
     const pools = swims.filter(({ a }) => a.sport === 'swim_pool' && a.poolLengthM);
     const all = pools.length ? lengthsOf(pools.map(({ a }) => a.id)) : [];
-    const stroke = mostCommon(all.filter((l) => l.active && l.stroke !== null).map((l) => l.stroke as string));
+    const stroke = mostCommon(all.filter((l) => l.active && l.stroke !== null && !NOISY.has(l.stroke)).map((l) => l.stroke as string));
     for (const { a, day } of pools) {
       const set = repGroups(repsOf(a, all)).find((s) => s.distanceM === target.repM && s.stroke === stroke);
       if (set) found.push({ day, id: a.id, set });

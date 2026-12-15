@@ -99,7 +99,7 @@ NOTES=$(mktemp)
 trap 'rm -f "$NOTES"' EXIT
 {
   [ -n "${RELEASE_NOTES:-}" ] && cat "$RELEASE_NOTES" && echo
-  echo "**Claude Desktop:** download \`coach.mcpb\` and open it. The skills update by themselves from the plugin marketplace."
+  echo "**Claude Desktop:** download \`coach.mcpb\` and open it. Then open Customize > Plugins, select Check for updates for the \`yaronr\` marketplace, and start a new chat."
   echo
   echo "**Claude Code:** \`/plugin marketplace update yaronr\`, then \`/plugin update coach@yaronr\`."
   echo

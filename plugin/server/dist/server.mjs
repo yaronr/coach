@@ -58596,7 +58596,7 @@ function defaultKeyStore(env = process.env, platform = process.platform) {
 }
 
 // src/version.ts
-var VERSION2 = "0.5.0";
+var VERSION2 = "0.6.0";
 
 // src/updatecheck.ts
 var RELEASES_API = "https://api.github.com/repos/yaronr/coach/releases/latest";
@@ -58627,7 +58627,7 @@ function isNewer(latest, current) {
   return false;
 }
 var HOW = {
-  claude_desktop: "Download coach.mcpb from the release page and open it. The skills update by themselves from the plugin marketplace.",
+  claude_desktop: "Download coach.mcpb from the release page and open it. Then open Customize > Plugins and select Check for updates for the yaronr marketplace. Then start a new chat.",
   claude_code: "Type /plugin marketplace update yaronr, then /plugin update coach@yaronr, then restart Claude Code.",
   other_apps: "Download the ZIP from github.com/yaronr/coach again, replace the folder coach-main, copy the skill folders again and restart the app."
 };
@@ -59342,6 +59342,12 @@ function position(v, r) {
   return v < r.lo ? "below" : v > r.hi ? "above" : "within";
 }
 
+// src/metrics/css.ts
+var NOISY = /* @__PURE__ */ new Set(["drill", "unknown", "mixed"]);
+function cssPace100(t400S, t200S) {
+  return t400S > 2 * t200S ? (t400S - t200S) / 2 : null;
+}
+
 // src/metrics/swim.ts
 var isSwim = (a) => !a.deletedAt && (a.sport === "swim_pool" || a.sport === "swim_open");
 var round1 = (x) => Math.round(x * 10) / 10;
@@ -59403,7 +59409,7 @@ function strokeStats(acts, lengths, today2, zone) {
     const day2 = localDay2(a.startUtc, a.utcOffsetMin, zone);
     if (day2 >= from && day2 <= today2) byId.set(a.id, { a, day: day2 });
   }
-  const cand = lengths.filter((l) => l.active && l.stroke !== null && byId.has(l.activityId));
+  const cand = lengths.filter((l) => l.active && l.stroke !== null && !NOISY.has(l.stroke) && byId.has(l.activityId));
   const stroke = mostCommon(cand.map((l) => l.stroke));
   if (stroke === null) return null;
   const ofStroke = cand.filter((l) => l.stroke === stroke);
@@ -59727,7 +59733,7 @@ function readiness(target, acts, lengthsOf, today2, zone) {
   if (target.reps !== null && target.repM !== null) {
     const pools2 = swims.filter(({ a }) => a.sport === "swim_pool" && a.poolLengthM);
     const all = pools2.length ? lengthsOf(pools2.map(({ a }) => a.id)) : [];
-    const stroke = mostCommon(all.filter((l) => l.active && l.stroke !== null).map((l) => l.stroke));
+    const stroke = mostCommon(all.filter((l) => l.active && l.stroke !== null && !NOISY.has(l.stroke)).map((l) => l.stroke));
     for (const { a, day: day2 } of pools2) {
       const set = repGroups(repsOf(a, all)).find((s) => s.distanceM === target.repM && s.stroke === stroke);
       if (set) found.push({ day: day2, id: a.id, set });
@@ -60145,6 +60151,10 @@ function lineChart(o) {
   if (o.goal) {
     inner += `<line class="goal" x1="${L}" x2="${W - RT}" y1="${f1(y(o.goal.v))}" y2="${f1(y(o.goal.v))}"/><text class="ax strong" x="${W - RT + 6}" y="${f1(y(o.goal.v) + 3.5)}">${o.goal.label.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</text>`;
   }
+  const lastI = o.pts.reduce((m2, v, i) => v === null ? m2 : i, -1);
+  o.pts.forEach((v, i) => {
+    if (v !== null && i !== lastI && (o.pts[i - 1] ?? null) === null && (o.pts[i + 1] ?? null) === null) inner += `<circle class="dot" cx="${f1(x(i))}" cy="${f1(y(v))}" r="4"/>`;
+  });
   inner += polylines(x, y, o.pts) + dots(x, y, o.pts, o.tips) + endDot(x, y, o.pts) + xlab(x, o.xLabels);
   return chartCard(o, inner, o.legend.map((k) => key(k.cls, k.text)).join(""), o.table);
 }
@@ -60465,7 +60475,7 @@ var DURATION_KEYS = /* @__PURE__ */ new Set([
   "paceSPerKm"
 ]);
 var SIGNED_KEYS = /* @__PURE__ */ new Set(["fade100S", "marginS", "vsCssS", "paceChangeS"]);
-var NOISY = /* @__PURE__ */ new Set(["drill", "unknown", "mixed"]);
+var NOISY2 = /* @__PURE__ */ new Set(["drill", "unknown", "mixed"]);
 var NOTES = {
   hr: "Heart rate is from the wrist in water. It lags by several seconds and has noise. Compare it only with the athlete's own swims, never with a norm. One value is not a verdict.",
   hrRest: "peak is the highest heart rate in the last 10 s of a rep and the first 10 s of the rest after it. dropInRest is peak minus the heart rate at the end of the rest. These fields exist only after a rest of 30 s or more.",
@@ -60578,7 +60588,7 @@ function swimReview(a, r, now, activityId, splitM) {
     if (hrByRep?.some((x) => x.dropInRest !== void 0)) notes.push(NOTES.hrRest);
     if (beats) notes.push(NOTES.beats);
     if (pick2.sport !== "swim_open" && watch?.waterTempC != null) notes.push(NOTES.waterTemp);
-    if (rv.confidence === "low" || rv.strokeMix.length > 1 || rv.strokeMix.some((m2) => NOISY.has(m2.stroke))) notes.push(NOTES.mixed);
+    if (rv.confidence === "low" || rv.strokeMix.length > 1 || rv.strokeMix.some((m2) => NOISY2.has(m2.stroke))) notes.push(NOTES.mixed);
     if (rv.reps.some((x) => x.strokesPerLength !== null)) notes.push(NOTES.strokes);
     if (rv.reps.some((x) => x.splits?.length)) notes.push(NOTES.splits);
     if (!account) notes.push(NOTES.noAccount);
@@ -60675,12 +60685,6 @@ function activities(a, r, now, days = 28, sport, range, offset = 0) {
   const byType = [...all].map(([type, v]) => ({ type, ...v, daysSince: daysBetween(v.lastDay, today2) })).sort((x, y) => y.timerS - x.timerS || x.type.localeCompare(y.type));
   const next = offset + list.length < rows.length ? offset + list.length : null;
   return round2({ today: today2, from, to, list, list_total: rows.length, ...next !== null ? { next_offset: next } : {}, weeks: longRange ? null : weeks, byType, notes: [...longRange ? ["This range is longer than a year, so it has no week table. For trends use history."] : [], ACTIVITY_NOTES.load, ACTIVITY_NOTES.strength, ACTIVITY_NOTES.check, ACTIVITY_NOTES.detail] });
-}
-
-// src/metrics/css.ts
-var NOISY2 = /* @__PURE__ */ new Set(["drill", "unknown", "mixed"]);
-function cssPace100(t400S, t200S) {
-  return t400S > 2 * t200S ? (t400S - t200S) / 2 : null;
 }
 
 // src/openwater.ts
@@ -60797,7 +60801,7 @@ function history(x, a, r, now) {
   const inRange2 = (d) => d >= from && d <= to;
   const acts = all.filter((y) => inRange2(y.day));
   const pools2 = new Map(acts.filter((y) => y.x.sport === "swim_pool" && y.x.poolLengthM).map((y) => [y.x.id, y]));
-  const clean3 = a.lengths([...pools2.keys()]).filter((l) => l.active && l.stroke !== null && !NOISY2.has(l.stroke));
+  const clean3 = a.lengths([...pools2.keys()]).filter((l) => l.active && l.stroke !== null && !NOISY.has(l.stroke));
   const stroke = x.stroke?.trim().toLowerCase() ?? mostCommon(clean3.map((l) => l.stroke));
   const ofStroke = clean3.filter((l) => l.stroke === stroke);
   const pool = x.pool_length_m ?? mostCommon(ofStroke.map((l) => pools2.get(l.activityId).x.poolLengthM));
@@ -61035,7 +61039,7 @@ function weeklyTable(acts, lengths, today2, zone) {
     const d = localDay2(a.startUtc, a.utcOffsetMin, zone);
     if (d >= from && d <= today2) day2.set(a.id, { pool: a.poolLengthM, day: d });
   }
-  const cand = lengths.filter((l) => l.active && l.stroke !== null && !NOISY2.has(l.stroke) && day2.has(l.activityId));
+  const cand = lengths.filter((l) => l.active && l.stroke !== null && !NOISY.has(l.stroke) && day2.has(l.activityId));
   const stroke = mostCommon(cand.map((l) => l.stroke));
   if (stroke === null) return { basis: null, weeks: [] };
   const ofStroke = cand.filter((l) => l.stroke === stroke);
@@ -62362,7 +62366,7 @@ function factsOf(a, r, now) {
   const acts = a.activities({}).filter((x) => !x.deletedAt && day2(x) <= today2);
   const recent = pools(acts).filter((x) => daysBetween(day2(x), today2) <= WINDOW);
   const lengths = recent.length ? a.lengths(recent.map((x) => x.id)) : [];
-  const clean3 = lengths.filter((l) => l.active && l.stroke !== null && !NOISY2.has(l.stroke));
+  const clean3 = lengths.filter((l) => l.active && l.stroke !== null && !NOISY.has(l.stroke));
   const stroke = mostCommon(clean3.map((l) => l.stroke));
   const byId = /* @__PURE__ */ new Map();
   for (const l of lengths) {
@@ -62842,6 +62846,50 @@ function loadSeries(acts, today2, zone, days) {
   return out;
 }
 
+// src/metrics/freestyle.ts
+var MIN_WEEK_LENGTHS = 20;
+var MIN_BLOCK_LENGTHS = 40;
+var BLOCK_WEEKS = 4;
+var STROKE_SHARE = [0.7, 1.4];
+var TIME_SHARE = [0.6, 1.5];
+var within = (v, mid, [lo, hi]) => v >= mid * lo && v <= mid * hi;
+function numbers(ls, pool, min) {
+  if (ls.length < min) return null;
+  return {
+    lengths: ls.length,
+    swolf: median(ls.map((l) => l.timerS + l.strokes)),
+    strokeRate: median(ls.map((l) => l.cadence)),
+    strokesPerLength: median(ls.map((l) => l.strokes)),
+    pace100S: median(ls.map((l) => l.timerS)) / pool * 100
+  };
+}
+function freestyleTrend(acts, lengthsOf, today2, zone, weeks = 12) {
+  const cur = weekStart(today2), from = addDays(cur, -7 * (weeks - 1));
+  const swims = /* @__PURE__ */ new Map();
+  for (const a of acts) {
+    if (a.deletedAt || a.sport !== "swim_pool" || !a.poolLengthM) continue;
+    const day2 = localDay2(a.startUtc, a.utcOffsetMin, zone);
+    if (day2 >= from && day2 <= today2) swims.set(a.id, { week: weekStart(day2), pool: a.poolLengthM });
+  }
+  if (swims.size === 0) return null;
+  const free = lengthsOf([...swims.keys()]).filter((l) => l.active && l.stroke === "freestyle" && swims.has(l.activityId));
+  const pool = mostCommon(free.map((l) => swims.get(l.activityId).pool));
+  if (pool === null) return null;
+  const inPool = free.filter((l) => swims.get(l.activityId).pool === pool);
+  const counted = inPool.filter((l) => (l.strokes ?? 0) > 0 && (l.cadence ?? 0) > 0 && l.timerS > 0);
+  if (counted.length === 0) return null;
+  const mid = { strokes: median(counted.map((l) => l.strokes)), rate: median(counted.map((l) => l.cadence)), time: median(counted.map((l) => l.timerS)) };
+  const clean3 = counted.filter((l) => within(l.strokes, mid.strokes, STROKE_SHARE) && within(l.cadence, mid.rate, STROKE_SHARE) && within(l.timerS, mid.time, TIME_SHARE));
+  const byWeek = Array.from({ length: weeks }, (_, i) => {
+    const week = addDays(from, 7 * i);
+    return { week, ls: clean3.filter((l) => swims.get(l.activityId).week === week) };
+  });
+  const rows = byWeek.map(({ week, ls }) => ({ week, partial: week === cur, lengths: ls.length, n: numbers(ls, pool, MIN_WEEK_LENGTHS) }));
+  if (rows.filter((w) => w.n).length < 2) return null;
+  const block = (b) => numbers(b.flatMap((w) => w.ls), pool, MIN_BLOCK_LENGTHS);
+  return { poolLengthM: pool, weeks: rows, first: block(byWeek.slice(0, BLOCK_WEEKS)), last: block(byWeek.slice(-BLOCK_WEEKS)), leftOut: inPool.length - clean3.length };
+}
+
 // src/pages/dashboard.ts
 var SETUP = [
   ["garmin_connected", "Garmin connected", "connect Garmin"],
@@ -63025,18 +63073,53 @@ function coldCard(c) {
   if (rec.target) tiles2.push(tile(`At or below ${rec.target.atOrBelowC} \xB0C`, `${plural(rec.target.swims90, "swim")} in 90 days`));
   return COLD_CSS + '<h2>Cold water</h2><div class="grid2">' + chart + (tiles2.length ? `<div class="tiles" style="align-self:start">${tiles2.join("")}</div>` : "") + '</div><p class="hint">A record of logged swims, not a measure of acclimation.</p>';
 }
-function tiles(c) {
+var poolName = (m2) => Math.abs(m2 - 22.86) < 0.1 ? "25 yd" : `${round3(m2, 2)} m`;
+function freestyleSection(c, t) {
+  if (!t) return "";
+  const pool = poolName(t.poolLengthM), labels = weekLabels(t.weeks.map((w) => w.week), c, true);
+  const lastI = t.weeks.reduce((m2, w, i) => w.n ? i : m2, 0), lastW = t.weeks[lastI];
+  const unit = lastW.partial && !c.stale ? "this week" : `week of ${dayLabel(lastW.week)}`;
+  const card2 = (id, title, what, pick2, fmt, pace = false) => {
+    const vals = t.weeks.map((w) => w.n ? pick2(w.n) : null), have = vals.filter((v) => v !== null);
+    const yMin = Math.max(0, Math.floor(Math.min(...have)) - 1);
+    let yMax = Math.ceil(Math.max(...have)) + 1;
+    if ((yMax - yMin) % 2) yMax++;
+    const ax = pace ? paceAxis(have) : { yMin, yMax, yTicks: [yMin, (yMin + yMax) / 2, yMax], tickFmt: String };
+    const { first: first2, last } = t;
+    const finding = first2 && last ? `First 4 weeks ${fmt(pick2(first2))}, last 4 weeks ${fmt(pick2(last))}.` + (id === "c-fr-swolf" ? ` Pace ${fmtPace(first2.pace100S)}, then ${fmtPace(last.pace100S)}.` : "") : "";
+    return withFinding(lineChart({
+      id,
+      title,
+      value: fmt(vals[lastI]),
+      unit,
+      pts: pace ? vals.map((v) => v === null ? null : -v) : vals,
+      tips: t.weeks.map((w, i) => `Week of ${dayLabel(w.week)}: ${vals[i] === null ? "not enough lengths" : `${fmt(vals[i])}, ${plural(w.lengths, "length")}`}`),
+      xLabels: labels,
+      yMin: ax.yMin,
+      yMax: ax.yMax,
+      yTicks: ax.yTicks,
+      tickFmt: ax.tickFmt,
+      legend: [{ cls: "k-line", text: what }],
+      table: { head: ["Week", title, "Lengths"], rows: t.weeks.map((w, i) => [dayLabel(w.week), vals[i] === null ? "\u2013" : fmt(vals[i]), w.lengths]) }
+    }), finding);
+  };
+  const one = (v) => String(round3(v, 1));
+  return `<h2>Freestyle in the ${esc3(pool)} pool</h2><div class="grid2">` + card2("c-fr-swolf", "SWOLF", "Seconds plus strokes for one length", (n) => n.swolf, one) + card2("c-fr-rate", "Stroke rate", "Strokes per minute, watch arm", (n) => n.strokeRate, one) + card2("c-fr-spl", "Strokes per length", "Strokes for one length, watch arm", (n) => n.strokesPerLength, one) + card2("c-fr-pace", "Freestyle pace", "Per 100 m, without rest", (n) => n.pace100S, fmtPace, true) + '</div><p class="hint">Freestyle only. Other strokes, drills and other pool lengths do not count.' + (t.leftOut > 0 ? ` ${plural(t.leftOut, "odd length")} left out.` : "") + " At the same pace, a lower SWOLF is better. A drill without the drill mode of the watch can still count.</p>";
+}
+function tiles(c, fr) {
   const months = longestSwimByMonth(c.acts, c.asOf, c.zone, 6);
   const best = months.reduce((m2, x) => x.hours !== null && (m2 === null || x.hours > m2) ? x.hours : m2, null);
   const pool = c.acts.filter((x) => x.sport === "swim_pool" && x.startUtc >= addDays(c.asOf, -60));
   const st = strokeStats(c.acts, c.a.lengths(pool.map((x) => x.id)), c.asOf, c.zone);
   const bb = c.a.wellness(addDays(c.asOf, -2), c.asOf).map((w) => w.bodyBattery).filter((v) => v !== null).pop();
   const t = (label, big, note) => `<article class="card tile"><span>${esc3(label)}</span><b>${esc3(big)}</b><span>${esc3(note)}</span></article>`;
-  const poolName = st ? Math.abs(st.poolLengthM - 22.86) < 0.1 ? "25 yd" : `${round3(st.poolLengthM, 2)} m` : "";
+  const charted = fr !== null && (st === null || st.stroke === "freestyle");
   return '<div class="tiles">' + [
     t("Longest swim, 6 months", best === null ? "\u2013" : fmtHM(best), best === null ? "No swims" : ""),
-    st ? t("Stroke rate", `${round3(st.strokeRate)} /min`, `${st.stroke}, ${plural(st.lengths, "length")}`) : t("Stroke rate", "\u2013", "Not enough data"),
-    st ? t(`Strokes per ${poolName}`, String(round3(st.strokesPerLength, 1)), `${st.stroke}, ${plural(st.lengths, "length")}`) : t("Strokes per length", "\u2013", "Not enough data"),
+    ...charted ? [] : [
+      st ? t("Stroke rate", `${round3(st.strokeRate)} /min`, `${st.stroke}, ${plural(st.lengths, "length")}`) : t("Stroke rate", "\u2013", "Not enough data"),
+      st ? t(`Strokes per ${poolName(st.poolLengthM)}`, String(round3(st.strokesPerLength, 1)), `${st.stroke}, ${plural(st.lengths, "length")}`) : t("Strokes per length", "\u2013", "Not enough data")
+    ],
     t("Pace at steady heart rate", "\u2013", "Not available yet"),
     bb === void 0 ? t("Body Battery", "\u2013", "Needs the Garmin API") : t("Body Battery", String(Math.round(bb)), "Garmin's estimate")
   ].join("") + "</div>";
@@ -63114,14 +63197,15 @@ function paceChart2(c) {
 function buildDashboard(c, written = {}) {
   const setup = setupHtml(c);
   const text = { body_title: c.stale ? `Body on ${dayLabel(c.asOf)}` : "Body today" };
+  const fr = freestyleTrend(c.acts, (ids) => c.a.lengths(ids), c.asOf, c.zone);
   const html = {
     setup: setup.list,
     next_action: setup.next,
     body: '<div class="grid3">' + bodyGauge(c, { label: "HRV", unit: "ms", pick: "hrvMs", decimals: 0, concern: "below" }) + bodyGauge(c, { label: "Resting HR", unit: "bpm", pick: "restingHr", decimals: 0, concern: "above" }) + bodyGauge(c, { label: "Sleep", unit: "hours", pick: "sleepH", decimals: 1, concern: "below", needNights: 5 }) + "</div>",
     goal: goalHtml(c),
     readiness: readinessCard(c, written),
-    charts: '<div class="grid2">' + volumeChart(c) + longestChart(c) + loadChart(c) + paceChart2(c) + "</div>" + coldCard(c),
-    tiles: tiles(c)
+    charts: '<div class="grid2">' + volumeChart(c) + longestChart(c) + loadChart(c) + paceChart2(c) + "</div>" + freestyleSection(c, fr) + coldCard(c),
+    tiles: tiles(c, fr)
   };
   return { html, text };
 }

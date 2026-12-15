@@ -14,8 +14,8 @@ import { buildReview } from './review.js';
 export { fill, WRITTEN, type PageName };
 export const SIZE_LIMIT = 80000;
 
-/** Live view: the page is not written to a file. It can carry a notice, reload by itself and link to local pages. */
-export interface LiveOpts { notice?: string; refreshS?: number; navBase?: string }
+/** Live view: the page is not written to a file. It can carry a notice and link to local pages. */
+export interface LiveOpts { notice?: string; navBase?: string }
 
 export function renderPage(root: string, page: PageName, written: Record<string, string>, now: Date, stores?: { a: AnalyzedStore; r: RecordsStore }, live?: LiveOpts):
   { path: string; bytes: number; missingWritten: string[]; html: string } {
@@ -32,8 +32,7 @@ export function renderPage(root: string, page: PageName, written: Record<string,
     const built = page === 'dashboard' ? buildDashboard(c, text) : page === 'review' ? buildReview(c, text) : buildProfile(c);
     const notice = live?.notice ? `<p class="banner sync" role="status">${esc(live.notice)}</p>` : '';
     const html: Record<string, string> = { css, nav: navHtml(c, page, live?.navBase), banner: notice + bannerHtml(c), ...built.html };
-    let out = fill(template, { ...text, ...built.text }, html);
-    if (live?.refreshS) out = out.replace('</head>', `<meta http-equiv="refresh" content="${Math.round(live.refreshS)}">\n</head>`);
+    const out = fill(template, { ...text, ...built.text }, html);
     if (live) return { path: '', bytes: Buffer.byteLength(out), missingWritten, html: out };
     const bytes = Buffer.byteLength(out);
     if (bytes >= SIZE_LIMIT) throw new Error(`Page is ${bytes} bytes; the limit is ${SIZE_LIMIT}`);

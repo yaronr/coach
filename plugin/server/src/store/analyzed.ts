@@ -19,6 +19,8 @@ export interface AnalyzedStore {
   /** Every meta row whose key starts with the prefix. */
   metaWithPrefix(prefix: string): [string, string][];
   setMeta(key: string, value: string): void;
+  /** Changes after each write to the database, also by another process. */
+  version(): string;
   close(): void;
 }
 
@@ -57,6 +59,11 @@ export function openAnalyzed(file: string): AnalyzedStore {
     deletedAt: r.deleted_at,
   });
   return {
+    version() {
+      // total_changes: writes of this connection. data_version: writes of another process.
+      const n = (sql: string) => Object.values(db.prepare(sql).get() as Record<string, unknown>)[0];
+      return `${n('SELECT total_changes()')}.${n('PRAGMA data_version')}`;
+    },
     close() { db.close(); },
     tx<T>(fn: () => T): T {
       if (depth > 0) return fn();

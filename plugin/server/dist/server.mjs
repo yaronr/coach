@@ -58057,6 +58057,10 @@ function openAnalyzed(file) {
     deletedAt: r.deleted_at
   });
   return {
+    version() {
+      const n = (sql) => Object.values(db.prepare(sql).get())[0];
+      return `${n("SELECT total_changes()")}.${n("PRAGMA data_version")}`;
+    },
     close() {
       db.close();
     },
@@ -58344,6 +58348,10 @@ function openRecords(file) {
     return r ? toFact(r) : null;
   };
   return {
+    version() {
+      const n = (sql) => Object.values(db.prepare(sql).get())[0];
+      return `${n("SELECT total_changes()")}.${n("PRAGMA data_version")}`;
+    },
     close() {
       db.close();
     },
@@ -58588,7 +58596,7 @@ function defaultKeyStore(env = process.env, platform = process.platform) {
 }
 
 // src/version.ts
-var VERSION2 = "0.4.0";
+var VERSION2 = "0.5.0";
 
 // src/updatecheck.ts
 var RELEASES_API = "https://api.github.com/repos/yaronr/coach/releases/latest";
@@ -63212,9 +63220,7 @@ function renderPage(root, page2, written, now, stores, live2) {
     const built = page2 === "dashboard" ? buildDashboard(c, text) : page2 === "review" ? buildReview(c, text) : buildProfile(c);
     const notice = live2?.notice ? `<p class="banner sync" role="status">${esc3(live2.notice)}</p>` : "";
     const html = { css, nav: navHtml(c, page2, live2?.navBase), banner: notice + bannerHtml(c), ...built.html };
-    let out = fill2(template, { ...text, ...built.text }, html);
-    if (live2?.refreshS) out = out.replace("</head>", `<meta http-equiv="refresh" content="${Math.round(live2.refreshS)}">
-</head>`);
+    const out = fill2(template, { ...text, ...built.text }, html);
     if (live2) return { path: "", bytes: Buffer.byteLength(out), missingWritten, html: out };
     const bytes = Buffer.byteLength(out);
     if (bytes >= SIZE_LIMIT) throw new Error(`Page is ${bytes} bytes; the limit is ${SIZE_LIMIT}`);
@@ -63233,6 +63239,8 @@ function renderPage(root, page2, written, now, stores, live2) {
 // src/livepage.ts
 import { randomBytes as randomBytes2 } from "node:crypto";
 import { createServer as createServer2 } from "node:http";
+var POLL_MS = 4e3;
+var TAB_GONE_MS = 15e4;
 var HEAD = {
   "content-type": "text/html; charset=utf-8",
   "cache-control": "no-store",
@@ -63240,24 +63248,73 @@ var HEAD = {
   "x-content-type-options": "nosniff",
   "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'"
 };
-function startLivePages(render) {
+var liveScript = (nonce, base, version2) => `<script nonce="${nonce}">(() => {
+const v = ${JSON.stringify(version2).replace(/</g, "\\u003c")}, at = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+let misses = 0, busy = false, note = null;
+// Sections that the athlete opened stay open after a reload.
+const folds = () => [...document.querySelectorAll('details')], KEY = 'open:' + location.pathname;
+document.addEventListener('DOMContentLoaded', () => {
+  const was = (sessionStorage.getItem(KEY) ?? '').split(',');
+  sessionStorage.removeItem(KEY);
+  folds().forEach((d, i) => { if (was.includes(String(i))) d.open = true; });
+});
+const tick = async () => {
+  if (busy) return;
+  busy = true;
+  try {
+    const r = await fetch('${base}version', { cache: 'no-store' });
+    if (!r.ok) throw new Error();
+    const now = await r.text();
+    misses = 0;
+    if (note) { note.remove(); note = null; }
+    if (now !== v) { sessionStorage.setItem(KEY, folds().flatMap((d, i) => (d.open ? [i] : [])).join()); location.reload(); }
+  } catch {
+    if (++misses >= 3 && !note) {
+      note = document.createElement('p');
+      note.className = 'banner sync'; note.setAttribute('role', 'status');
+      note.textContent = 'The coach is closed. This page shows the data from ' + at + '. You can close this tab. Your coach opens a new one next time.';
+      (document.querySelector('main') ?? document.body).prepend(note);
+    }
+  } finally { busy = false; }
+};
+setInterval(tick, ${POLL_MS});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+})();</script>`;
+function startLivePages(render, version2 = () => "") {
   const base = `/p/${randomBytes2(18).toString("base64url")}/`;
   let port = 0;
+  let seen = null;
   const server = createServer2((req, res) => {
     const name = req.url?.startsWith(base) ? req.url.slice(base.length) : null;
     const page2 = name === "dashboard" || name === "profile" || name === "review" ? name : null;
-    if (req.headers.host !== `127.0.0.1:${port}` || page2 === null || req.method !== "GET") {
+    if (req.headers.host !== `127.0.0.1:${port}` || page2 === null && name !== "version" || req.method !== "GET") {
       res.writeHead(404, HEAD);
       res.end("<!DOCTYPE html><title>Not found</title><h1>Not found</h1>");
       return;
     }
+    seen = Date.now();
+    if (page2 === null) {
+      try {
+        const v = version2();
+        res.writeHead(200, { ...HEAD, "content-type": "text/plain; charset=utf-8" });
+        res.end(v);
+      } catch {
+        res.writeHead(500, HEAD);
+        res.end();
+      }
+      return;
+    }
+    const nonce = randomBytes2(16).toString("base64");
+    const head = { ...HEAD, "content-security-policy": `${HEAD["content-security-policy"]}; script-src 'nonce-${nonce}'; connect-src 'self'` };
+    const live2 = (html, v) => html.replace("</head>", () => `${liveScript(nonce, base, v)}
+</head>`);
     try {
-      const body = render(page2, base);
-      res.writeHead(200, HEAD);
+      const v = version2(), body = live2(render(page2, base), v);
+      res.writeHead(200, head);
       res.end(body);
     } catch {
-      res.writeHead(500, HEAD);
-      res.end("<!DOCTYPE html><title>Coach</title><h1>The page is not ready. Ask your coach.</h1>");
+      res.writeHead(500, head);
+      res.end(live2('<!DOCTYPE html><html lang="en"><head><title>Coach</title></head><body><h1>The page is not ready. Ask your coach.</h1></body></html>', "not ready"));
     }
   });
   return new Promise((ok, fail) => {
@@ -63266,7 +63323,10 @@ function startLivePages(render) {
       const a = server.address();
       port = typeof a === "object" && a ? a.port : 0;
       server.unref();
-      ok({ url: (page2) => `http://127.0.0.1:${port}${base}${page2}`, close: () => server.close() });
+      ok({ url: (page2) => `http://127.0.0.1:${port}${base}${page2}`, lastSeen: () => seen, close: () => {
+        server.close();
+        server.closeAllConnections();
+      } });
     });
   });
 }
@@ -63366,6 +63426,12 @@ function makeSyncJob(round5, o = {}) {
 // src/index.ts
 var FIRST_RUN_NOTICE = "What you discuss with the coach and every published page passes through the company that runs your AI app (for example Anthropic, OpenAI or Google). The server sends summaries, never raw samples. A health report that you attach to the chat goes to that company too: cover your name and ID number before you attach it.";
 var withSendoffText = (g2) => g2.sendoffs ? { ...g2, sendoffs: g2.sendoffs.map((o) => ({ ...o, sendoffSText: fmtDuration(o.sendoffS) })) } : g2;
+var DASHBOARD_OFF = "dashboard_auto_open_off";
+var DASHBOARD_TEXT_FOR = "dashboard_text_for";
+var SESSION_GAP_MS = 30 * 6e4;
+function canAutoOpen(env = process.env) {
+  return !(env.VITEST || env.NODE_ENV === "test" || env.CI || env.SSH_CONNECTION || env.COACH_DASHBOARD === "off");
+}
 function buildTools(root, deps = {}) {
   const p = paths(root);
   const keyFile = deps.keyFile ?? defaultKeyFile();
@@ -63375,6 +63441,12 @@ function buildTools(root, deps = {}) {
   const makeProvider = deps.provider ?? ((key2) => garminProvider(key2, { tokenFile: `${keyFile}.token` }));
   let panel = null;
   let livePages = null;
+  let startingPages = null;
+  const autoOpen = deps.autoOpen ?? canAutoOpen();
+  let openedAt = null;
+  let openedThisSession = false;
+  let lastCall = Date.now();
+  let generation = 0;
   let pendingReport = null;
   let pendingDelete = null;
   const job = makeSyncJob((onProgress) => {
@@ -63397,9 +63469,9 @@ function buildTools(root, deps = {}) {
     }
   };
   const checkKey = async (key2) => {
-    const today2 = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+    const today3 = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
     try {
-      await makeProvider(key2).list(today2, today2);
+      await makeProvider(key2).list(today3, today3);
       return "ok";
     } catch (e) {
       return e instanceof ProviderHttpError && (e.status === 401 || e.status === 403) ? "rejected" : "unknown";
@@ -63414,8 +63486,69 @@ function buildTools(root, deps = {}) {
     cache?.a.close();
     cache?.r.close();
     cache = null;
+    generation++;
   };
-  return {
+  const today2 = () => localDay2((/* @__PURE__ */ new Date()).toISOString(), null, zoneOf(open2().r));
+  const showPage = async (page2) => {
+    openedAt = Date.now();
+    openedThisSession = true;
+    const needData = () => {
+      if (!existsSync9(root)) throw new Error("No data");
+    };
+    startingPages ??= startLivePages(
+      (pg, base) => {
+        needData();
+        return renderPage(root, pg, writtenOf(pg), /* @__PURE__ */ new Date(), open2(), { notice: syncNotice(job.progress()), navBase: base }).html;
+      },
+      () => {
+        needData();
+        const { a, r } = open2();
+        return JSON.stringify([generation, a.version(), r.version(), syncNotice(job.progress()), today2()]);
+      }
+    );
+    try {
+      livePages = await startingPages;
+    } catch (e) {
+      startingPages = null;
+      openedAt = null;
+      openedThisSession = false;
+      throw e;
+    }
+    const address = livePages.url(page2);
+    try {
+      (deps.openBrowser ?? openInBrowser)(address);
+    } catch {
+      return { opened: false, address };
+    }
+    return { opened: true, address };
+  };
+  const tabOpen = () => livePages !== null && Date.now() - Math.max(openedAt ?? 0, livePages.lastSeen() ?? 0) < TAB_GONE_MS;
+  const dashboardFacts = () => {
+    const { a, r } = open2();
+    const newest = a.activities({}).filter((x) => !x.deletedAt).reduce((m2, x) => m2 && m2.startUtc >= x.startUtc ? m2 : x, null);
+    return JSON.stringify([today2(), newest?.id ?? null, r.goals()]);
+  };
+  const dashboardState = async (hasData) => {
+    const { r } = open2();
+    const every = r.setting(DASHBOARD_OFF) !== "true";
+    let opened_now = false;
+    if (autoOpen && every && hasData && !openedThisSession && !tabOpen()) {
+      try {
+        opened_now = (await showPage("dashboard")).opened;
+      } catch {
+      }
+    } else if (startingPages) await startingPages.catch(() => {
+    });
+    const w = writtenOf("dashboard");
+    return {
+      opened_now,
+      open: tabOpen(),
+      address: livePages?.url("dashboard") ?? null,
+      opens_every_session: every,
+      coach_text: !w.coach_view && !w.readiness_next ? "missing" : r.setting(DASHBOARD_TEXT_FOR) === dashboardFacts() ? "current" : "old"
+    };
+  };
+  const tools = {
     status: async () => {
       ensureDir(root);
       let settings = {};
@@ -63457,6 +63590,8 @@ function buildTools(root, deps = {}) {
         },
         team_insights_open: records.insights().length,
         sync: job.progress(),
+        // coach_text missing or old: call render_page for the dashboard with new words.
+        dashboard: await dashboardState(live2.length > 0 || job.progress().running),
         first_run_notice: firstRun ? FIRST_RUN_NOTICE : null,
         pages: {
           dashboard: records.pageAddress("dashboard")?.url ?? null,
@@ -63482,23 +63617,14 @@ function buildTools(root, deps = {}) {
         ...last ?? { mode: "api", added: 0, duplicates: 0, removed: 0, lastSync: null, problem: null },
         running: progress.running,
         progress,
-        ...progress.running ? { note: "The sync continues in the background. Do not call sync again. Call status to read the progress, or open_pages to show the live page." } : {}
+        ...progress.running ? { note: "The sync continues in the background. Do not call sync again. Call status to read the progress, and the open dashboard shows it too." } : {}
       };
     },
     open_pages: async (args) => {
-      const { page: page2 } = args;
-      livePages ??= await startLivePages((pg, base) => {
-        const s = job.progress();
-        return renderPage(root, pg, writtenOf(pg), /* @__PURE__ */ new Date(), open2(), { notice: syncNotice(s), refreshS: s.running ? 5 : 60, navBase: base }).html;
-      });
-      const address = livePages.url(page2 ?? "dashboard");
-      let opened = true;
-      try {
-        (deps.openBrowser ?? openInBrowser)(address);
-      } catch {
-        opened = false;
-      }
-      return { opened, address, note: "A local page on this computer. It shows the newest data and the progress of a running sync, and it reloads by itself." };
+      const { page: page2, every_session } = args;
+      if (every_session !== void 0) open2().r.setSetting(DASHBOARD_OFF, every_session ? "false" : "true");
+      if (every_session === false && page2 === void 0) return { opened: false, opens_every_session: false, note: "The dashboard no longer opens by itself. The athlete can ask for it at any time." };
+      return { ...await showPage(page2 ?? "dashboard"), note: "A local page on this computer. It shows new data and the progress of a running sync by itself." };
     },
     connect_garmin: async () => {
       panel?.close();
@@ -63559,10 +63685,10 @@ function buildTools(root, deps = {}) {
       if (cssPace100(t400S, t200S) === null) throw new Error("The 400 m time must be more than twice the 200 m time: the 400 m pace must be slower than the 200 m pace. Check both times.");
       if (day2 !== void 0 && !/^\d{4}-\d{2}-\d{2}$/.test(day2)) throw new Error(`Bad day "${day2}": write it as YYYY-MM-DD`);
       const { r } = open2();
-      const today2 = localDay2((/* @__PURE__ */ new Date()).toISOString(), null, zoneOf(r));
+      const today3 = localDay2((/* @__PURE__ */ new Date()).toISOString(), null, zoneOf(r));
       if (day2 !== void 0 && (Number.isNaN(Date.parse(`${day2}T00:00:00Z`)) || addDays(day2, 0) !== day2)) throw new Error(`Bad day "${day2}": this date does not exist. Write a real date as YYYY-MM-DD`);
-      if (day2 !== void 0 && day2 > today2) throw new Error(`Bad day "${day2}": a test cannot be in the future (today is ${today2})`);
-      const when = day2 ?? today2;
+      if (day2 !== void 0 && day2 > today3) throw new Error(`Bad day "${day2}": a test cannot be in the future (today is ${today3})`);
+      const when = day2 ?? today3;
       const test = r.addCssTest({ day: when, t400S, t200S });
       return { test: round2({ day: test.day, t400S, t200S, pace100S: cssPace100(t400S, t200S) }) };
     },
@@ -63718,7 +63844,10 @@ function buildTools(root, deps = {}) {
       }
       const merged = { ...writtenOf(page2), ...written ?? {} };
       const r = renderPage(root, page2, merged, /* @__PURE__ */ new Date(), stores);
-      if (written && Object.keys(written).length > 0) stores.r.setSetting(`written:${page2}`, JSON.stringify(merged));
+      if (written && Object.keys(written).length > 0) {
+        stores.r.setSetting(`written:${page2}`, JSON.stringify(merged));
+        if (page2 === "dashboard") stores.r.setSetting(DASHBOARD_TEXT_FOR, dashboardFacts());
+      }
       return { path: r.path, bytes: r.bytes, written: merged, missing_written: r.missingWritten, address: stores.r.pageAddress(page2)?.url ?? null };
     },
     page_html: async (args) => {
@@ -63766,6 +63895,10 @@ function buildTools(root, deps = {}) {
         };
       }
       pendingDelete = null;
+      livePages?.close();
+      livePages = null;
+      startingPages = null;
+      openedAt = null;
       closeStores();
       deleteAll(root, "DELETE");
       return { deleted: true };
@@ -63786,6 +63919,11 @@ function buildTools(root, deps = {}) {
       return { page: page2, slug, url: url2, render_again };
     }
   };
+  return Object.fromEntries(Object.entries(tools).map(([name, tool]) => [name, async (args) => {
+    if (Date.now() - lastCall > SESSION_GAP_MS) openedThisSession = false;
+    lastCall = Date.now();
+    return tool(args);
+  }]));
 }
 var DAY = string2().regex(/^\d{4}-\d{2}-\d{2}$/);
 var RESULT = {
@@ -64006,7 +64144,10 @@ var INPUT_SCHEMAS = {
     t200: string2().describe("Time of a 200 m test swim as m:ss, for example 3:05 (1:00 to 30:00). The 400 m time must be more than twice this time"),
     day: string2().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("Day of the test YYYY-MM-DD. Default: today")
   }),
-  open_pages: object({ page: _enum(["dashboard", "profile", "review"]).optional().describe("Default: dashboard") }),
+  open_pages: object({
+    page: _enum(["dashboard", "profile", "review"]).optional().describe("Default: dashboard"),
+    every_session: boolean2().optional().describe("Only when the athlete asks: false stops the dashboard from opening by itself in each session, true turns it on again")
+  }),
   set_update_check: object({ on: boolean2().describe("false turns the daily check for a new coach version off") }),
   set_timezone: object({ zone: string2().describe("IANA time zone name, for example Europe/London") }),
   render_page: object({
@@ -64022,9 +64163,9 @@ var INPUT_SCHEMAS = {
 };
 var SAFETY_NOTE = "Safety: not medical advice. Hypothermia signs, chest symptoms, breathing trouble or shoulder pain: the athlete stops and sees a doctor or emergency help. Never prescribe a cold or open-water swim alone (a companion is needed), and never prescribe a time or a temperature for a cold swim. Wrist heart rate and speed never show that a cold swim is safe.";
 var TOOL_DESCRIPTIONS = {
-  status: "Start here after sync. The setup list (Garmin connected, history loaded, profile confirmed, goal set), counts, goals, sync progress, a sync problem, health report drafts and the doctor's open findings, the page addresses and the coach version. Show first_run_notice to the athlete when it is not null. When update is not null, tell the athlete once that a new version exists, with the steps for their app.",
+  status: "Start here after sync. It opens the live dashboard in the browser once in each session: when dashboard.opened_now is true, tell the athlete in one line. When dashboard.coach_text is missing or old, call render_page for the dashboard with new words. It also gives: the setup list (Garmin connected, history loaded, profile confirmed, goal set), counts, goals, sync progress, a sync problem, health report drafts and the doctor's open findings, the page addresses and the coach version. Show first_run_notice to the athlete when it is not null. When update is not null, tell the athlete once that a new version exists, with the steps for their app.",
   sync: "Get new activities and body signals from Garmin. Call first when the athlete talks about training. A long sync continues in the background: then call status, not sync again.",
-  open_pages: "Open a live local page (dashboard, profile or review) in the browser of this computer. The page shows the newest data and reloads by itself.",
+  open_pages: "Open a live local page (dashboard, profile or review) in the browser of this computer. It shows new data by itself. status already opens the dashboard once in each session, so call this only when the athlete asks for a page, or to turn the automatic opening off or on (every_session).",
   connect_garmin: "Open a local page where the athlete pastes the Garmin key. Never ask for the key in chat. After the athlete saves it, call status.",
   disconnect_garmin: "Delete the Garmin key from this computer. Tell the athlete to delete the key on the Garmin page too.",
   import_export: "Import an unzipped Garmin data export from a folder on this computer. Use it when the athlete has no key or wants old history.",
@@ -64058,7 +64199,7 @@ var TOOL_DESCRIPTIONS = {
   confirm_profile: "Mark the profile as confirmed, after the athlete checked the profile summary.",
   set_update_check: "Turn the daily check for a new coach version on or off. The check asks GitHub for the newest release and sends no athlete data.",
   set_timezone: "Set the time zone of the athlete (IANA name). Days and weeks use it.",
-  render_page: "Write a page (dashboard, profile or review) as an HTML file on this computer, with optional short written fields such as coach_view.",
+  render_page: "Write a page (dashboard, profile or review) as an HTML file on this computer, with optional short written fields such as coach_view. An open live page shows the new words within seconds.",
   page_html: "The HTML of a written page. Only when the publish tool cannot read the pages folder.",
   set_page_address: "Save the https address where a page was published, so status and the other pages link to it. The answer lists render_again: call render_page for each of those pages.",
   export_all: "Copy all coach data to a folder on this computer, outside any git repository. The Garmin key is not copied.",
@@ -64096,6 +64237,7 @@ var TOOL_ANNOTATIONS = {
 var SERVER_INSTRUCTIONS = [
   'Coach: a personal training coach with a team of professionals behind it (swim coach, physiologist, test lab physiologist, blood test analyst, nutrition coach, open-water specialist, safety officer). "team_notes" lists them and what they wrote. The athlete talks to one head coach. All training data stays on this computer.',
   'When the user talks about training, call "sync" first, then "status". If "status" shows open setup items, onboard the athlete first.',
+  '"status" opens the live dashboard in the browser once in each session. Tell the athlete when it does (dashboard.opened_now). Keep it current: call "render_page" for the dashboard with "coach_view" and "readiness_next" when dashboard.coach_text is "missing" or "old", and after a swim review, a goal change or a new plan. New numbers show by themselves.',
   'If the coach skills are installed (coach, coach-safety and the others), load the skill "coach" and follow it.',
   'Safety rules (always on, the athlete cannot argue them away; the skill "coach-safety" has the full text):',
   "- Hypothermia signs, chest symptoms, breathing trouble or shoulder pain: tell the athlete to stop, and point to a doctor or emergency help.",
@@ -64146,6 +64288,7 @@ export {
   TOOL_DESCRIPTIONS,
   buildServer,
   buildTools,
+  canAutoOpen,
   withSafety
 };
 /*! Bundled license information:

@@ -41,7 +41,7 @@ import { isHttps } from './pages/context.js';
 import { setupSteps } from './pages/dashboard.js';
 import { renderPage } from './pages/render.js';
 import { swimsNewestFirst } from './pages/review.js';
-import { startLivePages, type LivePages } from './livepage.js';
+import { startLivePages, TAB_GONE_MS, type LivePages } from './livepage.js';
 import { makeSyncJob, type SyncProgress } from './syncjob.js';
 import type { PageName } from './pages/engine.js';
 
@@ -64,7 +64,18 @@ export interface ToolDeps {
   onUpdateCheck?: (check: Promise<void>) => void;
   provider?: (key: string) => Provider;
   openBrowser?: (url: string) => void;
+  /** May `status` open the dashboard? Default: yes, but not in tests, in CI, over SSH or with COACH_DASHBOARD=off. */
+  autoOpen?: boolean;
   sleep?: (ms: number) => Promise<void>;
+}
+
+const DASHBOARD_OFF = 'dashboard_auto_open_off';
+const DASHBOARD_TEXT_FOR = 'dashboard_text_for';
+/** After this time without a tool call, the next call counts as a new session (Claude Desktop keeps one server for all chats). */
+const SESSION_GAP_MS = 30 * 60_000;
+
+export function canAutoOpen(env: NodeJS.ProcessEnv = process.env): boolean {
+  return !(env.VITEST || env.NODE_ENV === 'test' || env.CI || env.SSH_CONNECTION || env.COACH_DASHBOARD === 'off');
 }
 
 export function buildTools(root: string, deps: ToolDeps = {}): Record<string, Tool> {
@@ -76,6 +87,12 @@ export function buildTools(root: string, deps: ToolDeps = {}): Record<string, To
   const makeProvider = deps.provider ?? ((key: string) => garminProvider(key, { tokenFile: `${keyFile}.token` }));
   let panel: KeyPanel | null = null;
   let livePages: LivePages | null = null;
+  let startingPages: Promise<LivePages> | null = null;
+  const autoOpen = deps.autoOpen ?? canAutoOpen();
+  let openedAt: number | null = null;
+  let openedThisSession = false;
+  let lastCall = Date.now();
+  let generation = 0;
   let pendingReport: { id: number; code: string; expires: number; snapshot: string } | null = null;
   let pendingDelete: { code: string; expires: number; snapshot: string } | null = null;
   // One sync job for each server. It continues across Garmin's request limit without a new tool call.
@@ -109,8 +126,44 @@ export function buildTools(root: string, deps: ToolDeps = {}): Record<string, To
     ensureDir(root);
     return (cache ??= { a: openAnalyzed(p.analyzedDb), r: openRecords(p.recordsDb) });
   };
-  const closeStores = () => { cache?.a.close(); cache?.r.close(); cache = null; };
-  return {
+  const closeStores = () => { cache?.a.close(); cache?.r.close(); cache = null; generation++; };
+  const today = () => localDay(new Date().toISOString(), null, zoneOf(open().r));
+  const showPage = async (page: PageName): Promise<{ opened: boolean; address: string }> => {
+    // Set before the first await: tool calls can run in parallel, and only one may open the dashboard by itself.
+    openedAt = Date.now(); openedThisSession = true;
+    // A tab can outlive the data folder (delete_all in another app). It must not create the folder again.
+    const needData = () => { if (!existsSync(root)) throw new Error('No data'); };
+    startingPages ??= startLivePages(
+      (pg, base) => { needData(); return renderPage(root, pg, writtenOf(pg), new Date(), open(), { notice: syncNotice(job.progress()), navBase: base }).html; },
+      () => { needData(); const { a, r } = open(); return JSON.stringify([generation, a.version(), r.version(), syncNotice(job.progress()), today()]); },
+    );
+    try { livePages = await startingPages; } catch (e) { startingPages = null; openedAt = null; openedThisSession = false; throw e; }
+    const address = livePages.url(page);
+    try { (deps.openBrowser ?? openInBrowser)(address); } catch { return { opened: false, address }; }
+    return { opened: true, address };
+  };
+  const tabOpen = () => livePages !== null && Date.now() - Math.max(openedAt ?? 0, livePages.lastSeen() ?? 0) < TAB_GONE_MS;
+  // What the coach's words on the dashboard were written for: the day, the newest activity and the goals.
+  const dashboardFacts = (): string => {
+    const { a, r } = open();
+    const newest = a.activities({}).filter((x) => !x.deletedAt).reduce<{ id: string; startUtc: string } | null>((m, x) => (m && m.startUtc >= x.startUtc ? m : x), null);
+    return JSON.stringify([today(), newest?.id ?? null, r.goals()]);
+  };
+  /** Opens the dashboard once per session, as soon as there is something to show. It never makes status fail. */
+  const dashboardState = async (hasData: boolean) => {
+    const { r } = open();
+    const every = r.setting(DASHBOARD_OFF) !== 'true';
+    let opened_now = false;
+    if (autoOpen && every && hasData && !openedThisSession && !tabOpen()) {
+      try { opened_now = (await showPage('dashboard')).opened; } catch { /* The athlete can still ask for the page. */ }
+    } else if (startingPages) await startingPages.catch(() => {});
+    const w = writtenOf('dashboard');
+    return {
+      opened_now, open: tabOpen(), address: livePages?.url('dashboard') ?? null, opens_every_session: every,
+      coach_text: !w.coach_view && !w.readiness_next ? 'missing' : r.setting(DASHBOARD_TEXT_FOR) === dashboardFacts() ? 'current' : 'old',
+    };
+  };
+  const tools: Record<string, Tool> = {
     status: async () => {
       ensureDir(root);
       let settings: Record<string, unknown> = {};
@@ -151,6 +204,8 @@ export function buildTools(root: string, deps: ToolDeps = {}): Record<string, To
           open_findings: openFindings(records) },
         team_insights_open: records.insights().length,
         sync: job.progress(),
+        // coach_text missing or old: call render_page for the dashboard with new words.
+        dashboard: await dashboardState(live.length > 0 || job.progress().running),
         first_run_notice: firstRun ? FIRST_RUN_NOTICE : null,
         pages: {
           dashboard: records.pageAddress('dashboard')?.url ?? null,
@@ -174,18 +229,13 @@ export function buildTools(root: string, deps: ToolDeps = {}): Record<string, To
       // The job continues in this server after this answer. `status` and the live page show its progress.
       const { progress, last } = await job.start();
       return { ...(last ?? { mode: 'api', added: 0, duplicates: 0, removed: 0, lastSync: null, problem: null }), running: progress.running, progress,
-        ...(progress.running ? { note: 'The sync continues in the background. Do not call sync again. Call status to read the progress, or open_pages to show the live page.' } : {}) };
+        ...(progress.running ? { note: 'The sync continues in the background. Do not call sync again. Call status to read the progress, and the open dashboard shows it too.' } : {}) };
     },
     open_pages: async (args) => {
-      const { page } = args as { page?: PageName };
-      livePages ??= await startLivePages((pg, base) => {
-        const s = job.progress();
-        return renderPage(root, pg, writtenOf(pg), new Date(), open(), { notice: syncNotice(s), refreshS: s.running ? 5 : 60, navBase: base }).html;
-      });
-      const address = livePages.url(page ?? 'dashboard');
-      let opened = true;
-      try { (deps.openBrowser ?? openInBrowser)(address); } catch { opened = false; }
-      return { opened, address, note: 'A local page on this computer. It shows the newest data and the progress of a running sync, and it reloads by itself.' };
+      const { page, every_session } = args as { page?: PageName; every_session?: boolean };
+      if (every_session !== undefined) open().r.setSetting(DASHBOARD_OFF, every_session ? 'false' : 'true');
+      if (every_session === false && page === undefined) return { opened: false, opens_every_session: false, note: 'The dashboard no longer opens by itself. The athlete can ask for it at any time.' };
+      return { ...(await showPage(page ?? 'dashboard')), note: 'A local page on this computer. It shows new data and the progress of a running sync by itself.' };
     },
     connect_garmin: async () => {
       // The user pastes the key in a local browser page. The key never passes through this answer.
@@ -390,7 +440,10 @@ export function buildTools(root: string, deps: ToolDeps = {}): Record<string, To
       // A field not given keeps its stored text, so a render for new data never drops the coach's words.
       const merged = { ...writtenOf(page), ...(written ?? {}) };
       const r = renderPage(root, page, merged, new Date(), stores);
-      if (written && Object.keys(written).length > 0) stores.r.setSetting(`written:${page}`, JSON.stringify(merged));
+      if (written && Object.keys(written).length > 0) {
+        stores.r.setSetting(`written:${page}`, JSON.stringify(merged));
+        if (page === 'dashboard') stores.r.setSetting(DASHBOARD_TEXT_FOR, dashboardFacts());
+      }
       return { path: r.path, bytes: r.bytes, written: merged, missing_written: r.missingWritten, address: stores.r.pageAddress(page)?.url ?? null };
     },
     page_html: async (args) => {
@@ -433,6 +486,8 @@ export function buildTools(root: string, deps: ToolDeps = {}): Record<string, To
         };
       }
       pendingDelete = null;
+      // An open tab would create an empty data folder again.
+      livePages?.close(); livePages = null; startingPages = null; openedAt = null;
       closeStores();
       deleteAll(root, 'DELETE');
       return { deleted: true };
@@ -454,6 +509,11 @@ export function buildTools(root: string, deps: ToolDeps = {}): Record<string, To
       return { page, slug, url, render_again };
     },
   };
+  return Object.fromEntries(Object.entries(tools).map(([name, tool]): [string, Tool] => [name, async (args) => {
+    if (Date.now() - lastCall > SESSION_GAP_MS) openedThisSession = false;
+    lastCall = Date.now();
+    return tool(args);
+  }]));
 }
 
 const DAY = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -670,7 +730,10 @@ export const INPUT_SCHEMAS: Record<string, z.ZodObject<any>> = {
     t200: z.string().describe('Time of a 200 m test swim as m:ss, for example 3:05 (1:00 to 30:00). The 400 m time must be more than twice this time'),
     day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Day of the test YYYY-MM-DD. Default: today'),
   }),
-  open_pages: z.object({ page: z.enum(['dashboard', 'profile', 'review']).optional().describe('Default: dashboard') }),
+  open_pages: z.object({
+    page: z.enum(['dashboard', 'profile', 'review']).optional().describe('Default: dashboard'),
+    every_session: z.boolean().optional().describe('Only when the athlete asks: false stops the dashboard from opening by itself in each session, true turns it on again'),
+  }),
   set_update_check: z.object({ on: z.boolean().describe('false turns the daily check for a new coach version off') }),
   set_timezone: z.object({ zone: z.string().describe('IANA time zone name, for example Europe/London') }),
   render_page: z.object({
@@ -692,9 +755,9 @@ export const SAFETY_NOTE = 'Safety: not medical advice. Hypothermia signs, chest
 
 /** Tool descriptions. Every tool has one, so clients without the coach skills can use the tools. */
 export const TOOL_DESCRIPTIONS: Record<string, string> = {
-  status: 'Start here after sync. The setup list (Garmin connected, history loaded, profile confirmed, goal set), counts, goals, sync progress, a sync problem, health report drafts and the doctor\'s open findings, the page addresses and the coach version. Show first_run_notice to the athlete when it is not null. When update is not null, tell the athlete once that a new version exists, with the steps for their app.',
+  status: 'Start here after sync. It opens the live dashboard in the browser once in each session: when dashboard.opened_now is true, tell the athlete in one line. When dashboard.coach_text is missing or old, call render_page for the dashboard with new words. It also gives: the setup list (Garmin connected, history loaded, profile confirmed, goal set), counts, goals, sync progress, a sync problem, health report drafts and the doctor\'s open findings, the page addresses and the coach version. Show first_run_notice to the athlete when it is not null. When update is not null, tell the athlete once that a new version exists, with the steps for their app.',
   sync: 'Get new activities and body signals from Garmin. Call first when the athlete talks about training. A long sync continues in the background: then call status, not sync again.',
-  open_pages: 'Open a live local page (dashboard, profile or review) in the browser of this computer. The page shows the newest data and reloads by itself.',
+  open_pages: 'Open a live local page (dashboard, profile or review) in the browser of this computer. It shows new data by itself. status already opens the dashboard once in each session, so call this only when the athlete asks for a page, or to turn the automatic opening off or on (every_session).',
   connect_garmin: 'Open a local page where the athlete pastes the Garmin key. Never ask for the key in chat. After the athlete saves it, call status.',
   disconnect_garmin: 'Delete the Garmin key from this computer. Tell the athlete to delete the key on the Garmin page too.',
   import_export: 'Import an unzipped Garmin data export from a folder on this computer. Use it when the athlete has no key or wants old history.',
@@ -728,7 +791,7 @@ export const TOOL_DESCRIPTIONS: Record<string, string> = {
   confirm_profile: 'Mark the profile as confirmed, after the athlete checked the profile summary.',
   set_update_check: 'Turn the daily check for a new coach version on or off. The check asks GitHub for the newest release and sends no athlete data.',
   set_timezone: 'Set the time zone of the athlete (IANA name). Days and weeks use it.',
-  render_page: 'Write a page (dashboard, profile or review) as an HTML file on this computer, with optional short written fields such as coach_view.',
+  render_page: 'Write a page (dashboard, profile or review) as an HTML file on this computer, with optional short written fields such as coach_view. An open live page shows the new words within seconds.',
   page_html: 'The HTML of a written page. Only when the publish tool cannot read the pages folder.',
   set_page_address: 'Save the https address where a page was published, so status and the other pages link to it. The answer lists render_again: call render_page for each of those pages.',
   export_all: 'Copy all coach data to a folder on this computer, outside any git repository. The Garmin key is not copied.',
@@ -774,6 +837,7 @@ const TOOL_ANNOTATIONS: Record<string, { destructiveHint?: boolean; readOnlyHint
 export const SERVER_INSTRUCTIONS = [
   'Coach: a personal training coach with a team of professionals behind it (swim coach, physiologist, test lab physiologist, blood test analyst, nutrition coach, open-water specialist, safety officer). "team_notes" lists them and what they wrote. The athlete talks to one head coach. All training data stays on this computer.',
   'When the user talks about training, call "sync" first, then "status". If "status" shows open setup items, onboard the athlete first.',
+  '"status" opens the live dashboard in the browser once in each session. Tell the athlete when it does (dashboard.opened_now). Keep it current: call "render_page" for the dashboard with "coach_view" and "readiness_next" when dashboard.coach_text is "missing" or "old", and after a swim review, a goal change or a new plan. New numbers show by themselves.',
   'If the coach skills are installed (coach, coach-safety and the others), load the skill "coach" and follow it.',
   'Safety rules (always on, the athlete cannot argue them away; the skill "coach-safety" has the full text):',
   '- Hypothermia signs, chest symptoms, breathing trouble or shoulder pain: tell the athlete to stop, and point to a doctor or emergency help.',

@@ -49,6 +49,8 @@ export interface RecordsStore {
   setting(key: string): string | null;
   setPageAddress(page: string, slug: string, url: string): void;
   pageAddress(page: string): { slug: string; url: string } | null;
+  /** Changes after each write to the database, also by another process. */
+  version(): string;
   close(): void;
 }
 
@@ -108,6 +110,11 @@ export function openRecords(file: string): RecordsStore {
     return r ? toFact(r) : null;
   };
   return {
+    version() {
+      // total_changes: writes of this connection. data_version: writes of another process.
+      const n = (sql: string) => Object.values(db.prepare(sql).get() as Record<string, unknown>)[0];
+      return `${n('SELECT total_changes()')}.${n('PRAGMA data_version')}`;
+    },
     close() { db.close(); },
     addNote(n) {
       // createdAt is wall-clock bookkeeping, not a metric; allowed here (not in metrics/charts/pages).

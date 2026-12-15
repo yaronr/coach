@@ -3,7 +3,7 @@
   "manifest_version": "0.4",
   "name": "coach",
   "display_name": "Coach",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "A personal AI coach. It reads your Garmin data on your own computer, reviews your sessions and plans your training.",
   "long_description": "Coach runs on your own computer. Your training data stays in the folder .coach in your home folder. Nothing goes to a server of this project. Swimming comes first. To get the full coach, also add the coach skills: in Claude, open Customize > Plugins, select Add > Add marketplace and type yaronr/coach.",
   "author": {

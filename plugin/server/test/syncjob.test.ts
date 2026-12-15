@@ -72,7 +72,9 @@ test('sync continues in the background; status and the live page show the progre
   expect(page.address).toBe(opened);
   const html = await (await fetch(page.address)).text();
   expect(html).toContain('Sync with Garmin is running. Loaded: 1 activity. Left: 2 activities.');
-  expect(html).toContain('<meta http-equiv="refresh" content="5">');
+  const version = async () => (await fetch(page.address.replace('dashboard', 'version'))).text();
+  const during = await version();
+  expect(html).toContain(JSON.stringify(during));
   expect(html).toContain(`href="${new URL(page.address).pathname.replace('dashboard', 'profile')}"`);
   expect((await fetch(page.address.replace('dashboard', 'nope'))).status).toBe(404);
   expect((await fetch(page.address, { method: 'POST' })).status).toBe(404);
@@ -84,7 +86,8 @@ test('sync continues in the background; status and the live page show the progre
   expect(done.counts.activities).toBe(3);
   const after = await (await fetch(page.address)).text();
   expect(after).not.toContain('Sync with Garmin is running');
-  expect(after).toContain('content="60"');
+  expect(await version()).not.toBe(during);
+  expect(await version()).toBe(await version());
 });
 
 test('the live pages answer only on the local address', async () => {

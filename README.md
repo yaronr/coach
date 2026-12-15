@@ -82,8 +82,10 @@ licensed dietitian on the team.
 
 ## Screenshots
 
-The coach writes pages that you open in your browser. These screenshots
-use made-up demo data.
+The coach opens your dashboard in the browser when you start to talk about
+training. It updates by itself while you talk. If you do not want this, say
+"do not open the dashboard by itself". These screenshots use made-up demo
+data.
 
 **Today:** body signals, your goal and your training trends.
 

@@ -41,6 +41,15 @@ export interface HealthReportData { kind: ReportKind; day: string; place: string
 /** A draft is not checked by the athlete yet: it is in no trend and no insight. */
 export interface HealthReport extends HealthReportData { id: number; status: 'draft' | 'confirmed'; createdAt: string }
 
+export interface PlannedItem { reps: number; distanceM: number; stroke: string; effort: 'easy' | 'steady' | 'threshold' | 'hard' | 'max' | 'drill'; targetPace100S: number | null; sendoffS: number | null; restS: number | null; focus: string | null }
+export interface PlannedPart { name: 'warm_up' | 'prepare' | 'main' | 'skill' | 'cool_down'; rounds: number; roundRestS?: number | null; items: PlannedItem[] }
+/** A session that the coach wrote for a day. activityId links it to the swim that was done. */
+export interface PlannedSession { id: number; day: string; title: string; goalId: number | null; purpose: string; whyNow: string; poolLengthM: number | null; openWater: boolean; parts: PlannedPart[]; easier: string; harder: string; stopRule: string;
+  distanceM: number; timeS: number; hardM: number; activityId: string | null; createdAt: string }
+
+/** What the athlete ate and drank around one session, in their own words. carbsDuringG is the total of the session. */
+export interface Fueling { activityId: string; before: string | null; during: string | null; after: string | null; carbsDuringG: number | null; gut: 'good' | 'some_trouble' | 'bad' | null; note: string | null }
+
 /** What one professional of the team wrote for the others. */
 export interface Insight { id: number; role: string; kind: 'insight' | 'advice' | 'question_for_athlete' | 'question_for_doctor'; day: string; topic: string; text: string;
   basis: string; confidence: 'measured' | 'likely' | 'guess'; reportIds: number[]; forRoles: string[]; closedAt: string | null; closedReason: string | null; createdAt: string }

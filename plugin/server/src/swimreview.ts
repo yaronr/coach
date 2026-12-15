@@ -150,5 +150,6 @@ export function swimReview(a: AnalyzedStore, r: RecordsStore, now: Date, activit
   });
   const recent = swims.slice(0, RECENT_SWIMS).map((x) => ({ id: x.id, day: localDay(x.startUtc, x.utcOffsetMin, zone), sport: x.sport,
     km: x.distanceM === null ? null : round(x.distanceM / 1000) }));
-  return { swim, account, recent, goals, notes };
+  const fueling = pick ? r.fueling(pick.id) : null;
+  return { swim, account, ...(fueling ? { fueling } : {}), recent, goals, notes };
 }

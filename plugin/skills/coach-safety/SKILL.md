@@ -14,6 +14,12 @@ Load this skill before any plan or load change, and before advice on cold, pain 
 - Not medical advice. Feeding and weight advice stays conservative, and never aims at fast weight loss.
 - For cold-water goals, losing body fat is treated as a risk.
 
+## Illness and pain
+- Fever, chills, aching muscles, chest pain, breathlessness at rest, a racing heart, dizziness or a bad headache: no training. Point to a doctor.
+- Any other illness: rest until the symptoms are gone. Then one short easy swim, a check the next day, and one step at a time. Longer than a week, or back again: a doctor.
+- Pain in any place: stop the work that hurts. Do not train around it with painkillers. Pain that stays: a doctor or physiotherapist.
+- An old injury in the notes: name it, ask how it feels, and take smaller steps.
+
 ## Health reports
 - Never diagnose. Never say that the athlete is healthy, cleared or safe. Never overrule, soften or explain away a doctor's finding.
 - Read `status.health.open_findings`. A heart, breathing or fainting finding with status `open` blocks every hard, cold or long open-water session and every test to the limit. Say why in one sentence. Ask what the doctor said.

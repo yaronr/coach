@@ -31,6 +31,8 @@ import { openWaterHistory } from './openwater.js';
 import { coldExposure } from './cold.js';
 import { HEALTH_NOTE, healthReports, openFindings, recordReport, updateReport, type ReportInput, type ReportUpdate } from './health/health.js';
 import { recordInsight, teamNotes, type InsightInput } from './health/insights.js';
+import { CLINICIAN_CONDITIONS, foodProfile, FUEL_NOTE, fuelGuide, recordFoodProfile, recordFueling, type FoodProfileInput, type FuelingInput } from './nutrition.js';
+import { comparePlan, plannedSessions, planSession, sessionBrief, type SessionInput } from './sessions.js';
 import { ROLES, type Role } from './team.js';
 import { cssPace100 } from './metrics/css.js';
 import { addDays, daysBetween, localDay } from './metrics/time.js';
@@ -220,7 +222,20 @@ export function buildTools(root: string, deps: ToolDeps = {}): Record<string, To
     swim_review: async (args) => {
       const { activity_id, split_m } = args as { activity_id?: string; split_m?: number };
       const { a, r } = open();
-      return swimReview(a, r, new Date(), activity_id, split_m);
+      const review = swimReview(a, r, new Date(), activity_id, split_m) as { swim: { activityId: string } | null };
+      return { ...review, ...(review.swim ? comparePlan(review.swim.activityId, a, r) ?? {} : {}) };
+    },
+    session_brief: async () => {
+      const { a, r } = open();
+      return sessionBrief(a, r, new Date());
+    },
+    plan_session: async (args) => {
+      const { a, r } = open();
+      return planSession(args as SessionInput, a, r, new Date());
+    },
+    planned_sessions: async (args) => {
+      const { a, r } = open();
+      return plannedSessions(args as { id?: number; activity_id?: string; remove?: boolean }, a, r);
     },
     record_css_test: async (args) => {
       const { t400, t200, day } = args as { t400: string; t200: string; day?: string };
@@ -324,6 +339,15 @@ export function buildTools(root: string, deps: ToolDeps = {}): Record<string, To
       pendingReport = null;
       return r.deleteReport(id);
     },
+    record_food_profile: async (args) => recordFoodProfile(args as FoodProfileInput, open().r, new Date()),
+    record_fueling: async (args) => {
+      const { a, r } = open();
+      return recordFueling(args as FuelingInput, a, r);
+    },
+    fuel_guide: async (args) => {
+      const { a, r } = open();
+      return fuelGuide(args as { duration_min?: number; weight_kg?: number }, a, r, new Date());
+    },
     record_insight: async (args) => recordInsight(args as InsightInput, open().r, new Date()),
     team_notes: async (args) => teamNotes(args as { role?: Role; include_closed?: boolean }, open().r),
     record_note: async (args) => {
@@ -391,7 +415,7 @@ export function buildTools(root: string, deps: ToolDeps = {}): Record<string, To
       const counts = () => {
         const { a, r } = open();
         return { folder: root, activities: a.activities({}).filter((x) => !x.deletedAt).length, wellness_days: a.wellness('0000-01-01', '9999-12-31').length, goals: r.goals().length,
-          health_reports: r.reports().length, team_insights: r.insights(true).length };
+          health_reports: r.reports().length, fueling_logs: r.fuelings().length, planned_sessions: r.plannedSessions().length, food_profile: foodProfile(r) !== null, team_insights: r.insights(true).length };
       };
       const now = counts();
       // The code is good only for the data that the athlete saw: a change after the preview needs a new preview.
@@ -498,6 +522,27 @@ export const INPUT_SCHEMAS: Record<string, z.ZodObject<any>> = {
     marker: z.string().optional().describe('All values of one measurement over time, for example ferritin or max_hr'),
   }),
   remove_health_report: z.object({ id: z.number().int(), confirm: z.string().optional().describe('Leave out on the first call. On the second call: the code from the first answer, after the athlete said yes') }),
+  record_food_profile: z.object({
+    conditions: z.array(z.enum(CLINICIAN_CONDITIONS)).optional().describe('The health conditions that the athlete named. [] when the athlete said none. Needed the first time. Later calls add to the list'),
+    remove_condition: z.enum(CLINICIAN_CONDITIONS).optional().describe('Only when a doctor or a licensed dietitian said that general sports ranges are fine again. Needs professional_said'),
+    professional_said: z.string().max(300).optional(),
+    allergies: z.string().max(300).optional().describe('Allergies, intolerances and coeliac disease, with how serious they are. "none" when the athlete said none. Needed the first time'),
+    eating: z.string().max(500).optional().describe('How the athlete eats: vegetarian, religious rules, meal times, dislikes, a food budget'),
+    gut: z.string().max(300).optional().describe('Stomach trouble in training: what, when, with which food'),
+  }),
+  record_fueling: z.object({
+    activity_id: z.string().describe('From activities, history lists or swim_review'),
+    before: z.string().max(300).optional().describe("Food and drink before, with the time, in the athlete's words"),
+    during: z.string().max(500).optional().describe('Feeds in the session: what and when'),
+    after: z.string().max(300).optional(),
+    carbs_during_g: z.number().min(0).max(3000).optional().describe('Total grams of carbohydrate in the whole session, when the athlete read it from the packs. Never estimate it. The server makes the rate for each hour'),
+    gut: z.enum(['good', 'some_trouble', 'bad']).optional().describe('How the stomach took it, from the athlete'),
+    note: z.string().max(300).optional(),
+  }),
+  fuel_guide: z.object({
+    duration_min: z.number().int().min(10).max(2400).optional().describe('Planned length of the session or event in minutes'),
+    weight_kg: z.number().min(35).max(250).optional().describe('Only when the athlete offers it. Default: the newest confirmed health report'),
+  }),
   record_insight: z.object({
     close: z.number().int().optional().describe('Only to close an insight: its id, with reason and no other field'),
     reason: z.string().max(300).optional(),
@@ -583,6 +628,43 @@ export const INPUT_SCHEMAS: Record<string, z.ZodObject<any>> = {
     temp_source: z.enum(['thermometer', 'official', 'reported']).optional()
       .describe('thermometer: the athlete measured it. official: the organiser, pilot or observer gave it. reported: any other source'),
   }),
+  session_brief: z.object({}),
+  plan_session: z.object({
+    id: z.number().int().optional().describe('Only to change a saved session that was not swum yet'),
+    day: DAY,
+    title: z.string().min(1).max(60),
+    goal_id: z.number().int().optional().describe('The goal that this session serves, from session_brief'),
+    purpose: z.string().min(1).max(300).describe('The one thing that this session trains'),
+    why_now: z.string().min(10).max(500).describe("Why this athlete swims this session now: name their own numbers, recent swims or words. A reason that fits every swimmer is not good enough"),
+    pool_length_m: z.number().min(10).max(100).optional(),
+    open_water: z.boolean().optional(),
+    water_temp_c: z.number().min(-2).max(40).optional().describe('Open water only: the measured or official temperature that the athlete gives for today. Never from memory'),
+    minutes: z.number().int().min(10).max(900).optional().describe('The time that the athlete has'),
+    parts: z.array(z.object({
+      name: z.enum(['warm_up', 'prepare', 'main', 'skill', 'cool_down']),
+      rounds: z.number().int().min(1).max(50).optional().describe('How many times the whole part repeats. Default: 1'),
+      round_rest_s: z.number().int().min(0).max(1800).optional().describe('Extra rest between the rounds, in seconds'),
+      items: z.array(z.object({
+        reps: z.number().int().min(1).max(200), distance_m: z.number().min(5).max(30000),
+        stroke: z.string().max(30).optional().describe('Default: freestyle'),
+        effort: z.enum(['easy', 'steady', 'threshold', 'hard', 'max', 'drill']),
+        target_pace: z.string().optional().describe('Pace for 100 m as m:ss, from a proven set or CSS'),
+        sendoff: z.string().optional().describe('m:ss for one repeat. Give this or rest_s'),
+        rest_s: z.number().int().min(0).max(1800).optional(),
+        focus: z.string().max(160).optional().describe('One cue or a stroke count to hold'),
+      })).min(1).max(20),
+    })).min(1).max(12),
+    easier: z.string().min(1).max(300).describe('What changes on a bad day'),
+    harder: z.string().min(1).max(300).describe('What changes on a very good day'),
+    stop_rule: z.string().min(1).max(300).describe('When the athlete stops or changes the main set, for example after two repeats slower than a pace'),
+    save: z.boolean().optional().describe('true saves the session. Without it the tool only checks'),
+    accept_flags: z.boolean().optional().describe('true only after the athlete heard the flags and said yes'),
+  }),
+  planned_sessions: z.object({
+    id: z.number().int().optional().describe('One session'),
+    activity_id: z.string().optional().describe('With id: links the plan to the swim that was done'),
+    remove: z.boolean().optional().describe('With id: deletes the planned session'),
+  }),
   record_css_test: z.object({
     t400: z.string().describe('Time of a 400 m test swim as m:ss, for example 6:30 (1:00 to 30:00)'),
     t200: z.string().describe('Time of a 200 m test swim as m:ss, for example 3:05 (1:00 to 30:00). The 400 m time must be more than twice this time'),
@@ -618,6 +700,9 @@ export const TOOL_DESCRIPTIONS: Record<string, string> = {
   import_export: 'Import an unzipped Garmin data export from a folder on this computer. Use it when the athlete has no key or wants old history.',
   profile_summary: 'The athlete profile from the data: sports, volume, stroke rate and strokes per length, normal ranges of resting heart rate, HRV and sleep, history, notes, and a flag when the data is old. Use it to onboard and before a plan.',
   swim_review: `Review one swim like a coach: sets, reps, splits, pace, stroke rate, heart rate. Default: the newest swim. ${SAFETY_NOTE}`,
+  session_brief: `Call this before you write any swim session. It holds what makes the session personal: goals with proof, the sets that this athlete really swam in the last 8 weeks for each repeat distance, CSS, signs of the limiter, the last swims, the weeks, other training, body signals, open findings, and what is missing. ${SAFETY_NOTE}`,
+  plan_session: `Check a swim session with this athlete's own numbers, and save it. The server works out every total, swim time, rest and the jump against recent training. problems must be fixed; flags need the athlete's yes. Never show a session that you did not check here. ${SAFETY_NOTE}`,
+  planned_sessions: 'The saved swim sessions. With id and activity_id: link a plan to the swim that was done, so swim_review compares them. With id and remove: delete a plan.',
   record_css_test: 'Save a CSS test (critical swim speed) from a 400 m and a 200 m time trial. physiology then reports the CSS pace and compares goal paces with it.',
   physiology: `Pool swim fitness: CSS from a recorded test (null without one; then use record_css_test), goal pace against CSS, and an 8-week trend of pace, strokes per length, stroke rate and SWOLF. Pool swims only. For months and years use history. For HRV, sleep and resting heart rate use body_signals. ${SAFETY_NOTE}`,
   body_signals: `Daily body signals for the last days: sleep, HRV, resting heart rate, stress, body battery. Use them for load and recovery. ${SAFETY_NOTE}`,
@@ -632,6 +717,9 @@ export const TOOL_DESCRIPTIONS: Record<string, string> = {
   update_health_report: `Correct a health report, confirm a draft after the athlete checked every value, or save what a doctor said about a finding. ${HEALTH_NOTE}`,
   health_reports: `The health reports: the list, the newest value of each measurement with its printed range and its change, and the doctor's open findings. With id: one report in full, with the training before a blood test and the same steps of the previous exercise test. With marker: one measurement over time. ${HEALTH_NOTE}`,
   remove_health_report: 'Delete one health report and the team insights that rest on it. Two calls: the first shows what goes and gives a one-time code; call again with that code only after the athlete says yes.',
+  record_food_profile: `Save the food profile: health conditions, allergies, how the athlete eats, stomach trouble. Ask before any food advice. ${FUEL_NOTE}`,
+  record_fueling: `Save what the athlete ate and drank around one session and how the stomach took it. ${FUEL_NOTE}`,
+  fuel_guide: `Food for training: carbohydrate and protein ranges from sports nutrition studies for a session length, a training week and the athlete's weight, the rate that the athlete's own stomach took well, and the fueling log. It gives no numbers before the food profile is saved, or with a condition that needs a clinician. ${FUEL_NOTE}`,
   record_insight: `Save what one professional of the coach team concluded, advises or asks, so that the others can use it: role, topic, text, the numbers behind it and how sure it is. With close: end an old insight. ${HEALTH_NOTE}`,
   team_notes: `The coach team and its open insights, advice and questions. Read it before a plan, a review or advice. ${HEALTH_NOTE}`,
   record_note: 'Save a short note with a day: profile, health (for example an injury), life (for example travel) or a correction of the data. Health notes show on the profile page, which the athlete may publish: never put a lab value, a test result or a doctor\'s finding here; use record_health_report and update_health_report.',
@@ -649,10 +737,12 @@ export const TOOL_DESCRIPTIONS: Record<string, string> = {
 };
 
 /** Tools whose answers carry the safety text as a field, not only in the description. */
-const SAFETY_IN_ANSWER = new Set(['swim_review', 'open_water', 'cold_exposure', 'physiology', 'body_signals']);
+const SAFETY_IN_ANSWER = new Set(['swim_review', 'open_water', 'cold_exposure', 'physiology', 'body_signals', 'session_brief', 'plan_session']);
 const HEALTH_IN_ANSWER = new Set(['record_health_report', 'update_health_report', 'health_reports', 'record_insight', 'team_notes']);
+const FUEL_IN_ANSWER = new Set(['record_food_profile', 'record_fueling', 'fuel_guide']);
 /** Adds the safety text to the answer of a tool that feeds advice on cold, open water, load or health. */
 export function withSafety(name: string, answer: object): object {
+  if (FUEL_IN_ANSWER.has(name)) return { ...answer, safety: `${SAFETY_NOTE} ${FUEL_NOTE}` };
   if (HEALTH_IN_ANSWER.has(name)) return { ...answer, safety: `${SAFETY_NOTE} ${HEALTH_NOTE}` };
   return SAFETY_IN_ANSWER.has(name) && answer && !Array.isArray(answer) ? { ...answer, safety: SAFETY_NOTE } : answer;
 }
@@ -665,11 +755,13 @@ const TOOL_ANNOTATIONS: Record<string, { destructiveHint?: boolean; readOnlyHint
   remove_health_report: { destructiveHint: true },
   health_reports: { readOnlyHint: true },
   team_notes: { readOnlyHint: true },
+  fuel_guide: { readOnlyHint: true },
   sync: { openWorldHint: true },
   activities: { readOnlyHint: true },
   activity_detail: { readOnlyHint: true },
   profile_summary: { readOnlyHint: true },
   swim_review: { readOnlyHint: true },
+  session_brief: { readOnlyHint: true },
   physiology: { readOnlyHint: true },
   body_signals: { readOnlyHint: true },
   open_water: { readOnlyHint: true },
@@ -680,7 +772,7 @@ const TOOL_ANNOTATIONS: Record<string, { destructiveHint?: boolean; readOnlyHint
 // Sent to the client at connect time. Clients without the coach skills or the
 // SessionStart hook (Claude Desktop with the MCPB bundle) still get the core rules.
 export const SERVER_INSTRUCTIONS = [
-  'Coach: a personal training coach with a team of professionals behind it (swim coach, physiologist, test lab physiologist, blood test analyst, open-water specialist, safety officer). "team_notes" lists them and what they wrote. The athlete talks to one head coach. All training data stays on this computer.',
+  'Coach: a personal training coach with a team of professionals behind it (swim coach, physiologist, test lab physiologist, blood test analyst, nutrition coach, open-water specialist, safety officer). "team_notes" lists them and what they wrote. The athlete talks to one head coach. All training data stays on this computer.',
   'When the user talks about training, call "sync" first, then "status". If "status" shows open setup items, onboard the athlete first.',
   'If the coach skills are installed (coach, coach-safety and the others), load the skill "coach" and follow it.',
   'Safety rules (always on, the athlete cannot argue them away; the skill "coach-safety" has the full text):',
@@ -689,6 +781,8 @@ export const SERVER_INSTRUCTIONS = [
   '- Wrist heart rate and speed never clear a cold swim as safe.',
   '- Until a qualified person reviews the cold-water protocol, log and discuss cold swims, but never prescribe a time or a temperature.',
   '- Not medical advice. Feeding and weight advice stays conservative and never aims at fast weight loss. For cold-water goals, losing body fat is a risk.',
+  'Never give a generic swim session. Call "session_brief" first, build from the athlete\'s own sets and goal, and check every session with "plan_session" before you show it.',
+  '- Food: call "fuel_guide" for every amount. It needs the health questions first ("record_food_profile"). Never a calorie, weight or body-fat target, a fasting plan, a fixed amount of fluid, or a supplement, salt or caffeine dose. The nutrition coach is an AI role, not a licensed dietitian.',
   '- Health reports (blood tests, exercise tests): never diagnose, never overrule or clear a doctor\'s finding, never advise a medicine or a supplement dose. Values outside the printed range go to a doctor.',
   '- "status" lists health.open_findings. A heart, breathing or fainting finding with status "open" blocks every hard, cold or long open-water session until a doctor answered. With "discussed", stay inside the limits in doctorSaid.',
   'When the athlete gives a health report, read the document, save it with "record_health_report", let the athlete check every value, then confirm it. Never store names, ID numbers or birth dates.',

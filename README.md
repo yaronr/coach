@@ -16,17 +16,22 @@ Swimming comes first.
 | **Physiologist** | Follows your threshold pace, heart rate, HRV, sleep and recovery |
 | **Test lab physiologist** | Compares your exercise tests from year to year |
 | **Blood test analyst** | Follows your blood results next to your training |
+| **Nutrition coach** | Helps you to fuel training and long swims, and learns what your stomach takes well |
 | **Open-water specialist** | Looks at long swims, stops, stroke rate and water temperature |
 | **Safety officer** | Can stop any advice, and no one on the team can overrule it |
 
 They share what they learn. What the blood test analyst sees can change
-what the swim coach suggests. You do not manage seven experts: you talk to
+what the swim coach suggests. You do not manage eight experts: you talk to
 one head coach.
 
-The team members are AI roles, not people. There is no doctor on the team.
+The team members are AI roles, not people. There is no doctor and no
+licensed dietitian on the team.
 
 ## Why it is different
 
+- **It writes sessions for you, not for everyone.** Each session starts from
+  the sets that you really swam, your goal and your last weeks. Code checks
+  every send-off, rest and total before you see it.
 - **It knows your training.** A general chatbot knows only what you type.
   Coach reads your sessions, sleep and recovery, and your strength work too.
 - **It sees the whole picture.** Swims, sleep, blood tests and exercise
@@ -56,6 +61,8 @@ The team members are AI roles, not people. There is no doctor on the team.
 - "How was my swim today?"
 - "Am I on track for my goal?"
 - "How did my swimming change since 2020?"
+- "Write my session for tomorrow. I have 60 minutes."
+- "What should I eat and drink in a 4 hour swim?"
 - "Here is my blood test. What should I ask my doctor?"
 - "Here are my exercise tests from this year and last year. What changed?"
 - "I slept badly this week. Should I still swim hard tomorrow?"
@@ -92,8 +99,8 @@ The coach has two parts. Install both.
 
 | Part | What it does |
 |---|---|
-| **Coach server** (an MCP server) | Reads your Garmin data, keeps it on your computer, and gives the AI app 36 coaching tools. |
-| **Coach skills** (12 folders with a `SKILL.md` file) | Teach the AI app to work as your coaching team. |
+| **Coach server** (an MCP server) | Reads your Garmin data, keeps it on your computer, and gives the AI app 42 coaching tools. |
+| **Coach skills** (15 folders with a `SKILL.md` file) | Teach the AI app to work as your coaching team. |
 
 ## Blood tests and exercise tests
 
@@ -179,7 +186,7 @@ You then need two paths. Replace `<you>` with your user name:
 Use the full path, as in the table. A path that starts with `~` does not
 work in most config files. In a JSON file on Windows, write each `\` as `\\`.
 
-**Skills for most apps:** copy the 12 folders inside `plugin/skills/` (for
+**Skills for most apps:** copy the 15 folders inside `plugin/skills/` (for
 example `coach`, `coach-safety`) into the folder `.agents/skills` in your
 home folder. Create the folder if it does not exist. Codex, Gemini CLI,
 VS Code with Copilot and Goose read skills from there.
@@ -231,7 +238,7 @@ one configuration, so one setup covers all of them.
    gemini skills install /Users/<you>/coach-main/plugin/skills/coach --scope user
    ```
 
-   Do this once for each of the 12 skill folders.
+   Do this once for each of the 15 skill folders.
 3. Type `gemini mcp list` to check. Gemini CLI connects the server only in a
    folder that you trust.
 

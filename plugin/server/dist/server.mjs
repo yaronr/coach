@@ -58284,6 +58284,8 @@ CREATE TABLE IF NOT EXISTS health_report (id INTEGER PRIMARY KEY AUTOINCREMENT, 
 CREATE TABLE IF NOT EXISTS insight (id INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT NOT NULL, kind TEXT NOT NULL, day TEXT NOT NULL, topic TEXT NOT NULL,
   text TEXT NOT NULL, basis TEXT NOT NULL, confidence TEXT NOT NULL, report_ids TEXT NOT NULL, for_roles TEXT NOT NULL,
   closed_at TEXT, closed_reason TEXT, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS fueling (activity_id TEXT PRIMARY KEY, data TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS planned_session (id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL, data TEXT NOT NULL, activity_id TEXT, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS page_address (page TEXT PRIMARY KEY, slug TEXT NOT NULL, url TEXT NOT NULL);
 `;
@@ -58318,6 +58320,7 @@ function openRecords(file) {
     createdAt: r.created_at
   });
   const insightOf = (id) => toInsight(db.prepare("SELECT * FROM insight WHERE id = ?").get(id));
+  const plannedOf = () => db.prepare("SELECT * FROM planned_session ORDER BY day, id").all().map((r) => ({ ...JSON.parse(r.data), id: Number(r.id), activityId: r.activity_id ?? null, createdAt: r.created_at }));
   const tx = (f) => {
     db.exec("BEGIN IMMEDIATE");
     try {
@@ -58425,6 +58428,31 @@ function openRecords(file) {
       return insightOf(id);
     },
     insights: (closed = false) => db.prepare(`SELECT * FROM insight ${closed ? "" : "WHERE closed_at IS NULL"} ORDER BY day DESC, id DESC`).all().map(toInsight),
+    saveFueling(f) {
+      db.prepare("INSERT INTO fueling (activity_id, data, created_at) VALUES (?,?,?) ON CONFLICT(activity_id) DO UPDATE SET data = excluded.data").run(f.activityId, JSON.stringify(f), (/* @__PURE__ */ new Date()).toISOString());
+    },
+    fueling(activityId) {
+      const r = db.prepare("SELECT data FROM fueling WHERE activity_id = ?").get(activityId);
+      return r ? JSON.parse(r.data) : null;
+    },
+    fuelings: () => db.prepare("SELECT data FROM fueling").all().map((r) => JSON.parse(r.data)),
+    savePlanned(s, id) {
+      const data = JSON.stringify(s);
+      if (id !== void 0) {
+        if (Number(db.prepare("UPDATE planned_session SET day = ?, data = ? WHERE id = ?").run(s.day, data, id).changes) === 0) throw new Error(`No planned session with id ${id}`);
+        return plannedOf().find((p) => p.id === id);
+      }
+      const res = db.prepare("INSERT INTO planned_session (day, data, created_at) VALUES (?,?,?)").run(s.day, data, (/* @__PURE__ */ new Date()).toISOString());
+      return plannedOf().find((p) => p.id === Number(res.lastInsertRowid));
+    },
+    plannedSessions: plannedOf,
+    linkPlanned(id, activityId) {
+      tx(() => {
+        db.prepare("UPDATE planned_session SET activity_id = NULL WHERE activity_id = ?").run(activityId);
+        db.prepare("UPDATE planned_session SET activity_id = ? WHERE id = ?").run(activityId, id);
+      });
+    },
+    removePlanned: (id) => Number(db.prepare("DELETE FROM planned_session WHERE id = ?").run(id).changes) > 0,
     tx,
     setSetting(key2, value) {
       db.prepare("INSERT INTO setting (key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(key2, value);
@@ -58560,7 +58588,7 @@ function defaultKeyStore(env = process.env, platform = process.platform) {
 }
 
 // src/version.ts
-var VERSION2 = "0.3.0";
+var VERSION2 = "0.4.0";
 
 // src/updatecheck.ts
 var RELEASES_API = "https://api.github.com/repos/yaronr/coach/releases/latest";
@@ -59375,9 +59403,9 @@ function strokeStats(acts, lengths, today2, zone) {
   if (pool === null) return null;
   const used = ofStroke.filter((l) => byId.get(l.activityId).a.poolLengthM === pool);
   if (used.length < 40) return null;
-  const rate = median(used.filter((l) => l.cadence !== null).map((l) => l.cadence));
+  const rate2 = median(used.filter((l) => l.cadence !== null).map((l) => l.cadence));
   const spl = median(used.filter((l) => l.strokes !== null).map((l) => l.strokes));
-  if (rate === null || spl === null) return null;
+  if (rate2 === null || spl === null) return null;
   const cur = weekStart(today2);
   const weekly = [];
   for (let k = 7; k >= 0; k--) {
@@ -59389,7 +59417,7 @@ function strokeStats(acts, lengths, today2, zone) {
       strokesPerLength: median(ls.filter((l) => l.strokes !== null).map((l) => l.strokes))
     });
   }
-  return { stroke, poolLengthM: pool, strokeRate: rate, strokesPerLength: spl, weekly, lengths: used.length };
+  return { stroke, poolLengthM: pool, strokeRate: rate2, strokesPerLength: spl, weekly, lengths: used.length };
 }
 
 // src/metrics/newest.ts
@@ -59481,8 +59509,8 @@ function rateDrift(rateFirst, rateLast, reps) {
   return d === null || reps < MIN_DRIFT_REPS ? "no_data" : d > RATE_BAND ? "rises" : d < -RATE_BAND ? "drops" : "steady";
 }
 function setEfficiency(first2, last, splFirst, splLast, reps) {
-  const rate = (rs) => median(rs.filter((r) => r.strokeRate !== null).map((r) => r.strokeRate));
-  const rateFirst = rate(first2), rateLast = rate(last);
+  const rate2 = (rs) => median(rs.filter((r) => r.strokeRate !== null).map((r) => r.strokeRate));
+  const rateFirst = rate2(first2), rateLast = rate2(last);
   return { splFirst, splLast, rateFirst, rateLast, strokeDrift: strokeDrift(splFirst, splLast, reps), rateDrift: rateDrift(rateFirst, rateLast, reps) };
 }
 
@@ -59588,6 +59616,24 @@ function repRuns(reps) {
   }
   return runs;
 }
+var NEW_SET = 0.05;
+function setsInOrder(reps, minReps = MIN_SET_REPS) {
+  const out = [];
+  for (const run of repRuns(reps)) {
+    let cur = [];
+    run.forEach((r, i) => {
+      const base = median(cur.slice(-5).map((x) => x.pace100S)), off = (x) => base === null || !x ? 0 : (x.pace100S - base) / base;
+      const a = off(r), b = i + 1 < run.length ? off(run[i + 1]) : a;
+      if (cur.length > 0 && Math.abs(a) > NEW_SET && Math.abs(b) > NEW_SET && Math.sign(a) === Math.sign(b)) {
+        out.push(cur);
+        cur = [];
+      }
+      cur.push(r);
+    });
+    if (cur.length) out.push(cur);
+  }
+  return out.filter((g2) => g2.length >= minReps).map((g2) => repSet(g2[0].distanceM, g2[0].stroke, g2));
+}
 var MAIN_MIN_REPS = 2;
 function mainSet(reps) {
   const best = repRuns(reps).filter((g2) => g2.length >= MAIN_MIN_REPS).reduce((top, g2) => !top || g2.length * g2[0].distanceM > top.length * top[0].distanceM ? g2 : top, null);
@@ -59671,10 +59717,10 @@ function readiness(target, acts, lengthsOf, today2, zone) {
   const swims = acts.map((a) => ({ a, day: localDay2(a.startUtc, a.utcOffsetMin, zone) })).filter(({ a, day: day2 }) => (a.sport === "swim_pool" || a.sport === "swim_open") && !a.deletedAt && daysBetween(day2, today2) >= 0 && daysBetween(day2, today2) <= WINDOW_DAYS2).sort((x, y) => x.day.localeCompare(y.day) || x.a.startUtc.localeCompare(y.a.startUtc));
   const found = [];
   if (target.reps !== null && target.repM !== null) {
-    const pools = swims.filter(({ a }) => a.sport === "swim_pool" && a.poolLengthM);
-    const all = pools.length ? lengthsOf(pools.map(({ a }) => a.id)) : [];
+    const pools2 = swims.filter(({ a }) => a.sport === "swim_pool" && a.poolLengthM);
+    const all = pools2.length ? lengthsOf(pools2.map(({ a }) => a.id)) : [];
     const stroke = mostCommon(all.filter((l) => l.active && l.stroke !== null).map((l) => l.stroke));
-    for (const { a, day: day2 } of pools) {
+    for (const { a, day: day2 } of pools2) {
       const set = repGroups(repsOf(a, all)).find((s) => s.distanceM === target.repM && s.stroke === stroke);
       if (set) found.push({ day: day2, id: a.id, set });
     }
@@ -60544,7 +60590,8 @@ function swimReview(a, r, now, activityId, splitM) {
     sport: x.sport,
     km: x.distanceM === null ? null : round2(x.distanceM / 1e3)
   }));
-  return { swim, account, recent, goals, notes };
+  const fueling = pick2 ? r.fueling(pick2.id) : null;
+  return { swim, account, ...fueling ? { fueling } : {}, recent, goals, notes };
 }
 
 // src/activities.ts
@@ -60741,17 +60788,17 @@ function history(x, a, r, now) {
   const span = daysBetween(from, to), by = x.by ?? (span <= 550 ? "month" : span <= 1100 ? "quarter" : "year");
   const inRange2 = (d) => d >= from && d <= to;
   const acts = all.filter((y) => inRange2(y.day));
-  const pools = new Map(acts.filter((y) => y.x.sport === "swim_pool" && y.x.poolLengthM).map((y) => [y.x.id, y]));
-  const clean2 = a.lengths([...pools.keys()]).filter((l) => l.active && l.stroke !== null && !NOISY2.has(l.stroke));
-  const stroke = x.stroke?.trim().toLowerCase() ?? mostCommon(clean2.map((l) => l.stroke));
-  const ofStroke = clean2.filter((l) => l.stroke === stroke);
-  const pool = x.pool_length_m ?? mostCommon(ofStroke.map((l) => pools.get(l.activityId).x.poolLengthM));
-  const used = ofStroke.filter((l) => pools.get(l.activityId).x.poolLengthM === pool);
+  const pools2 = new Map(acts.filter((y) => y.x.sport === "swim_pool" && y.x.poolLengthM).map((y) => [y.x.id, y]));
+  const clean3 = a.lengths([...pools2.keys()]).filter((l) => l.active && l.stroke !== null && !NOISY2.has(l.stroke));
+  const stroke = x.stroke?.trim().toLowerCase() ?? mostCommon(clean3.map((l) => l.stroke));
+  const ofStroke = clean3.filter((l) => l.stroke === stroke);
+  const pool = x.pool_length_m ?? mostCommon(ofStroke.map((l) => pools2.get(l.activityId).x.poolLengthM));
+  const used = ofStroke.filter((l) => pools2.get(l.activityId).x.poolLengthM === pool);
   if ((x.stroke !== void 0 || x.pool_length_m !== void 0) && used.length === 0) {
-    throw new Error(`No ${x.stroke ?? ""} lengths in that pool. Stored strokes: ${[...new Set(clean2.map((l) => l.stroke))].join(", ") || "none"}. Stored pool lengths: ${[...new Set([...pools.values()].map((y) => y.x.poolLengthM))].join(", ") || "none"} m`);
+    throw new Error(`No ${x.stroke ?? ""} lengths in that pool. Stored strokes: ${[...new Set(clean3.map((l) => l.stroke))].join(", ") || "none"}. Stored pool lengths: ${[...new Set([...pools2.values()].map((y) => y.x.poolLengthM))].join(", ") || "none"} m`);
   }
   const key2 = (d) => periodOf(d, by);
-  const actsBy = group(acts, (y) => key2(y.day)), lengthsBy = group(used, (l) => key2(pools.get(l.activityId).day));
+  const actsBy = group(acts, (y) => key2(y.day)), lengthsBy = group(used, (l) => key2(pools2.get(l.activityId).day));
   const owBy = group(owRows(a, r).filter((y) => inRange2(y.day)), (y) => key2(y.day)), nightsBy = group(nights.filter((w) => inRange2(w.day)), (w) => key2(w.day));
   const rows = periods(from, to, by).map((p) => {
     const here = actsBy.get(p) ?? [], poolActs = here.filter((y) => y.x.sport === "swim_pool").map((y) => y.x);
@@ -61010,8 +61057,8 @@ function weeklyTrend(weeks) {
 function physiology(a, r, now) {
   const zone = zoneOf(r), today2 = localDay2(now.toISOString(), null, zone);
   const acts = a.activities({}).filter((x) => !x.deletedAt);
-  const pools = acts.filter((x) => x.sport === "swim_pool");
-  const lengths = pools.length ? a.lengths(pools.map((x) => x.id)) : [];
+  const pools2 = acts.filter((x) => x.sport === "swim_pool");
+  const lengths = pools2.length ? a.lengths(pools2.map((x) => x.id)) : [];
   const test = r.latestCssTest();
   const pace = test && cssPace100(test.t400S, test.t200S);
   const css = test && pace !== null ? { kind: "test", day: test.day, ageDays: daysBetween(test.day, today2), pace100S: pace, t400S: test.t400S, t200S: test.t200S } : null;
@@ -62064,10 +62111,11 @@ function healthReports(x, a, r) {
 // src/team.ts
 var TEAM = [
   { role: "head_coach", title: "Head coach", skill: "coach", covers: "Talks to the athlete, owns goals and the plan, and joins the views of the team" },
-  { role: "swim_coach", title: "Swim coach", skill: "coach-review", covers: "Swims: sets, pace, technique in the numbers, the next session" },
+  { role: "swim_coach", title: "Swim coach", skill: "coach-sessions", covers: "Writes and adapts sessions, reviews swims, finds the limiter. Also the skills coach-review and coach-technique" },
   { role: "physiologist", title: "Physiologist", skill: "coach-physiology", covers: "Fitness numbers from the watch, thresholds, heart rate, HRV, sleep, recovery" },
   { role: "lab_physiologist", title: "Test lab physiologist", skill: "coach-lab-tests", covers: "Exercise tests and sports medical exams" },
   { role: "blood_analyst", title: "Blood test analyst", skill: "coach-bloodwork", covers: "Blood test results and their trends" },
+  { role: "nutrition_coach", title: "Nutrition coach", skill: "coach-nutrition", covers: "Food and drink for training, feeds in long swims, stomach practice. Not a licensed dietitian" },
   { role: "open_water", title: "Open-water specialist", skill: "coach-open-water", covers: "Open water, long swims, cold-water records, feeds and stops" },
   { role: "safety", title: "Safety officer", skill: "coach-safety", covers: "Can stop any advice of the team. No other role overrules it" }
 ];
@@ -62121,6 +62169,526 @@ function teamNotes(x, r) {
     insights: x.role === void 0 ? all : all.filter((i) => i.role === x.role || i.forRoles.includes(x.role)),
     notes: ["An insight was true on its day. Check it against newer data before you use it.", "When two professionals disagree, the safety officer wins. Else the head coach tells the athlete both views."]
   };
+}
+
+// src/nutrition.ts
+var CLINICIAN_CONDITIONS = [
+  "diabetes_or_glucose_medicine",
+  "kidney_disease",
+  "liver_disease",
+  "pregnancy_or_breastfeeding",
+  "eating_disorder_now_or_before",
+  "stomach_or_bowel_surgery",
+  "weight_loss_medicine",
+  "low_blood_sodium_before",
+  "fluid_or_salt_limit_from_doctor",
+  "other_medical_diet"
+];
+var FUEL_NOTE = "Nutrition: an AI role, not a licensed dietitian and not medical advice. Never give a calorie target, a weight or body-fat target, a deficit, a fasting plan, a fixed amount of fluid, or a supplement, salt or caffeine dose. For cold-water goals, losing body fat is a risk. Signs of eating too little, or worry about food or weight: stop the numbers and point to a doctor. Check every food idea against the saved allergies.";
+var FUEL_NOTES = {
+  ranges: "The ranges come from sports nutrition studies, mostly on runners and cyclists. They are a place to start a talk, not a prescription. The athlete's own log wins.",
+  practice: "Change one thing at a time, and try it in training before an event. The gut gets used to carbohydrate over some weeks. Above 60 g an hour, use two kinds of sugar (glucose and fructose).",
+  fluid: "There is no amount of fluid that fits all. Drink to thirst. To drink much more than thirst is dangerous in long events, and salt does not prevent that danger.",
+  after: "afterSession matters when the next hard session is less than 8 hours away. Else normal meals are enough.",
+  day: "The range for the day follows the training time of the last 7 days. Walks are not counted. A session with no watch is missing: ask the athlete.",
+  weightOld: "The stored weight is more than 180 days old. Ask the athlete if it is still right.",
+  noWeight: "No weight is known, so there are no numbers for each kg. Ask once if the athlete wants to give it. It is optional. Never comment on it.",
+  noLog: "No fueling is saved yet. Ask what the athlete ate and drank in the last long sessions and save it with record_fueling."
+};
+var FUEL_SOURCES = [
+  "Daily, session and recovery ranges: ACSM, Academy of Nutrition and Dietetics and Dietitians of Canada, Nutrition and Athletic Performance, 2016, doi:10.1249/MSS.0000000000000852",
+  "More sources for long swims: references/endurance-swim-nutrition.md in the skill coach-nutrition"
+];
+var clean2 = (s) => s?.trim() || null;
+function foodProfile(r) {
+  const s = r.setting("food_profile");
+  return s === null ? null : JSON.parse(s);
+}
+function recordFoodProfile(x, r, now) {
+  const old = foodProfile(r);
+  if (!old && (x.conditions === void 0 || x.allergies === void 0)) throw new Error('Ask the health questions first: give conditions ([] when the athlete says none) and allergies ("none" when there are none)');
+  for (const c of x.conditions ?? []) if (!CLINICIAN_CONDITIONS.includes(c)) throw new Error(`Unknown condition "${c}"`);
+  for (const t of [x.allergies, x.eating, x.gut, x.professional_said]) refuseIdentity(t, "The food profile");
+  if (x.remove_condition && !clean2(x.professional_said)) throw new Error("Give professional_said: only a doctor or a licensed dietitian can say that general ranges are fine again");
+  const conditions = [.../* @__PURE__ */ new Set([...old?.conditions ?? [], ...x.conditions ?? []])].filter((c) => c !== x.remove_condition);
+  const p = {
+    conditions,
+    allergies: x.allergies === void 0 ? old?.allergies ?? null : clean2(x.allergies),
+    eating: x.eating === void 0 ? old?.eating ?? null : clean2(x.eating),
+    gut: x.gut === void 0 ? old?.gut ?? null : clean2(x.gut),
+    savedDay: localDay2(now.toISOString(), null, zoneOf(r))
+  };
+  r.setSetting("food_profile", JSON.stringify(p));
+  return { food_profile: p, numbers: p.conditions.length ? "off" : "on", ...p.conditions.length ? { next: "General ranges do not fit this athlete. Point to a licensed dietitian or a doctor, and stay with what they said." } : {} };
+}
+function recordFueling(x, a, r) {
+  const act = a.activities({}).find((y) => y.id === x.activity_id && !y.deletedAt);
+  if (!act) throw new Error("Unknown activity");
+  const old = r.fueling(x.activity_id);
+  for (const t of [x.before, x.during, x.after, x.note]) refuseIdentity(t, "The fueling");
+  const pick2 = (k) => x[k] === void 0 ? old?.[k] ?? null : clean2(x[k]);
+  const f = { activityId: x.activity_id, before: pick2("before"), during: pick2("during"), after: pick2("after"), note: pick2("note"), carbsDuringG: x.carbs_during_g ?? old?.carbsDuringG ?? null, gut: x.gut ?? old?.gut ?? null };
+  if (Object.entries(f).every(([k, v]) => k === "activityId" || v === null)) throw new Error("Give what the athlete ate or drank, or how the stomach felt");
+  const perHour = rate(f.carbsDuringG, Math.max(act.timerS, act.elapsedS));
+  if (perHour !== null && perHour > MAX_LOG_RATE) throw new Error(`${perHour} g of carbohydrate an hour is not possible for most people. Ask the athlete to read the packs again: the total for the whole session, in grams of carbohydrate, not of powder or fluid`);
+  r.saveFueling(f);
+  return { fueling: rowOf(f, a, r) };
+}
+var MAX_LOG_RATE = 150;
+var rate = (carbs, elapsedS) => carbs === null || elapsedS < 1800 ? null : Math.round(carbs / (elapsedS / 3600));
+function rowOf(f, a, r) {
+  const act = a.activities({}).find((y) => y.id === f.activityId);
+  if (!act || act.deletedAt) return null;
+  const { activityId, ...rest } = f, s = Math.max(act.timerS, act.elapsedS);
+  return { activityId, day: localDay2(act.startUtc, act.utcOffsetMin, zoneOf(r)), type: activityType(act.sport, act.rawSport), durationS: s, durationText: fmtDuration(s), ...rest, carbsPerHourG: rate(f.carbsDuringG, s) };
+}
+function duringRange(min) {
+  return min < 60 ? null : min <= 150 ? { low: 30, high: 60 } : { low: 30, high: 90 };
+}
+function dayRange(minPerDay) {
+  return minPerDay < 45 ? { load: "light", low: 3, high: 5 } : minPerDay < 90 ? { load: "moderate", low: 5, high: 7 } : minPerDay < 240 ? { load: "high", low: 6, high: 10 } : { load: "very high", low: 8, high: 12 };
+}
+var PROTEIN = { low: 1.2, high: 2 };
+var PROTEIN_MEAL = { low: 0.25, high: 0.3 };
+var START_RATE = 30;
+var grams = (low, high, kg) => ({ lowG: Math.round(low * kg), highG: Math.round(high * kg), text: `${Math.round(low * kg)} to ${Math.round(high * kg)} g` });
+function fuelGuide(x, a, r, now) {
+  const p = foodProfile(r);
+  if (!p) return { numbers: "off", next: "Ask the health questions of the skill coach-nutrition first and save them with record_food_profile. Give no amounts before that." };
+  const today2 = localDay2(now.toISOString(), null, zoneOf(r));
+  const log = r.fuelings().map((f) => rowOf(f, a, r)).filter((f) => f !== null).sort((m2, n) => n.day.localeCompare(m2.day));
+  if (p.conditions.length) return { numbers: "off", food_profile: p, log: log.slice(0, 20), next: "General ranges do not fit this athlete. Point to a licensed dietitian or a doctor. Help only to log food, to prepare questions and to follow what they said." };
+  let weight = x.weight_kg !== void 0 ? { kg: x.weight_kg, day: today2, source: "athlete" } : null;
+  if (!weight) {
+    const k = findMarker("weight");
+    for (const d2 of r.reports()) {
+      const w = d2.status === "confirmed" ? d2.results.find((y) => y.key === "weight" && y.value !== null && y.unit !== null) : void 0, kg = w ? toBase(k, w.value, w.unit) : null;
+      if (kg !== null) {
+        weight = { kg: Math.round(kg * 10) / 10, day: d2.day, source: "report" };
+        break;
+      }
+    }
+  }
+  const from = addDays(today2, -7);
+  const week = a.activities({}).filter((y) => {
+    const d2 = localDay2(y.startUtc, y.utcOffsetMin, zoneOf(r));
+    return !y.deletedAt && d2 >= from && d2 < today2 && activityType(y.sport, y.rawSport) !== "walk";
+  });
+  const perDay = week.reduce((s, y) => s + y.timerS, 0) / 60 / 7, day2 = dayRange(perDay);
+  const d = x.duration_min === void 0 ? void 0 : duringRange(x.duration_min), h = (x.duration_min ?? 0) / 60;
+  const bad = (g2) => log.some((f) => f.gut === "bad" && f.day > g2.day && f.carbsPerHourG !== null && f.carbsPerHourG <= g2.carbsPerHourG);
+  const good = d ? log.filter((f) => f.gut === "good" && f.carbsPerHourG !== null && f.carbsPerHourG > 0 && f.durationS >= 3600 && !bad(f)).sort((m2, n) => n.carbsPerHourG - m2.carbsPerHourG)[0] : void 0;
+  return {
+    numbers: "on",
+    food_profile: p,
+    weight,
+    ...x.duration_min !== void 0 ? { session: {
+      durationText: fmtDuration(x.duration_min * 60),
+      during: d === null || d === void 0 ? { text: "No fuel is needed during a session of less than an hour after a normal meal." } : {
+        perHour: { lowG: d.low, highG: d.high, text: `${d.low} to ${d.high} g of carbohydrate an hour` },
+        wholeSession: grams(d.low, d.high, h),
+        startFrom: good ? { perHourG: Math.min(good.carbsPerHourG, d.high), why: `the athlete's stomach took this well on ${good.day}` } : { perHourG: START_RATE, why: "no good session is logged yet, so start low" }
+      },
+      ...weight && x.duration_min >= 60 ? {
+        before: { ...grams(1, 4, weight.kg), when: "1 to 4 hours before; the closer to the start, the less" },
+        afterSession: { ...grams(1, 1.2, weight.kg), when: "each hour for the first 4 hours, only when the next hard session is less than 8 hours away" }
+      } : {}
+    } } : {},
+    day: {
+      load: day2.load,
+      trainingPerDayText: fmtDuration(perDay * 60),
+      sessions7d: week.length,
+      carbsPerKg: { low: day2.low, high: day2.high },
+      proteinPerKg: PROTEIN,
+      ...weight ? { carbs: grams(day2.low, day2.high, weight.kg), protein: grams(PROTEIN.low, PROTEIN.high, weight.kg), proteinPerMeal: grams(PROTEIN_MEAL.low, PROTEIN_MEAL.high, weight.kg) } : {}
+    },
+    log: log.slice(0, 20),
+    log_total: log.length,
+    sources: FUEL_SOURCES,
+    notes: [
+      FUEL_NOTES.ranges,
+      FUEL_NOTES.practice,
+      FUEL_NOTES.fluid,
+      FUEL_NOTES.day,
+      ...x.duration_min !== void 0 && weight ? [FUEL_NOTES.after] : [],
+      ...!weight ? [FUEL_NOTES.noWeight] : daysBetween(weight.day, today2) > 180 ? [FUEL_NOTES.weightOld] : [],
+      ...log.length === 0 ? [FUEL_NOTES.noLog] : []
+    ]
+  };
+}
+
+// src/sessions.ts
+var SESSION_NOTES = {
+  proven: "proven holds what this athlete really swam in the last 8 weeks, for each repeat distance: the fastest set, the one with the most repeats and the latest. Build from these sets, not from a general table. After a break, only the latest set counts.",
+  limiter: "limiterSigns are numbers for a question, not a verdict. A different purpose of the sets can explain each of them.",
+  estimate: "Times with estimate: true use the athlete's recent pace. Times with a send-off or a target pace are exact.",
+  flags: "The limits behind these flags are a coach judgement, not science. The athlete can decide to go on after you say the reason. A problem must be fixed.",
+  break: "The athlete had a break. Paces and numbers from before it are old. Build from the swims after it, with easy swims, technique and a short even test set.",
+  noCss: "No CSS test is stored. Use proven paces and effort words, or put a CSS test in the next session."
+};
+var WINDOW = 56;
+var SPIKE = 1.1;
+var WEEK_JUMP = 1.2;
+var FASTER_THAN_PROVEN_S = 3;
+var MIN_REST_S = 5;
+var STALE_DAYS = 28;
+var BREAK_DAYS = 14;
+var SWIMS_BACK = 4;
+var BACK_JUMP = 1.5;
+var FIRST_BACK_M = 1500;
+var LOW_MARGIN_S = 10;
+var FADES_S = 2;
+var COLD_C = 18;
+var MAX_THRESHOLD_S = 40 * 60;
+var MAX_HARD_S = 20 * 60;
+var MAX_HARD_REP_S = 5 * 60;
+var BREATH = /hypoxi|apn(o)?ea|underwater|lung[- ]capacity|breath control|breath[- ]?hold|hold (your |the )?breath|no[- ]breath|without (a )?breath|hyperventilat|breath\w* every (7|8|9|[1-9]\d|seven|eight|nine)/i;
+var BREATH_OK = /\b(never|no|not|don't) (hold|breath[- ]?hold)\w*( (your|the))?( breath)?/gi;
+var HARD = /* @__PURE__ */ new Set(["threshold", "hard", "max"]);
+var EASIER = { easy: 1.06, steady: 1, threshold: 0.97, hard: 0.95, max: 0.9, drill: 1.25 };
+var pools = (acts) => acts.filter((x) => x.sport === "swim_pool" && x.poolLengthM);
+var isSwim3 = (x) => x.sport === "swim_pool" || x.sport === "swim_open";
+var dayIn = (zone) => (x) => localDay2(x.startUtc, x.utcOffsetMin, zone);
+function factsOf(a, r, now) {
+  const zone = zoneOf(r), today2 = localDay2(now.toISOString(), null, zone), day2 = dayIn(zone);
+  const acts = a.activities({}).filter((x) => !x.deletedAt && day2(x) <= today2);
+  const recent = pools(acts).filter((x) => daysBetween(day2(x), today2) <= WINDOW);
+  const lengths = recent.length ? a.lengths(recent.map((x) => x.id)) : [];
+  const clean3 = lengths.filter((l) => l.active && l.stroke !== null && !NOISY2.has(l.stroke));
+  const stroke = mostCommon(clean3.map((l) => l.stroke));
+  const byId = /* @__PURE__ */ new Map();
+  for (const l of lengths) {
+    const v = byId.get(l.activityId);
+    if (v) v.push(l);
+    else byId.set(l.activityId, [l]);
+  }
+  const repsById = new Map(recent.map((x) => [x.id, repsOf(x, byId.get(x.id) ?? [])]));
+  const days = [...new Set(acts.filter((x) => isSwim3(x) && daysBetween(day2(x), today2) <= WINDOW + STALE_DAYS).map(day2))].sort();
+  let brk = null;
+  days.forEach((d, i) => {
+    const next = days[i + 1] ?? null, n = daysBetween(d, next ?? today2);
+    if (n >= BREAK_DAYS) brk = { days: n, from: d, to: next, swimsSince: acts.filter((x) => isSwim3(x) && day2(x) > d).length };
+  });
+  const b = brk;
+  brk = b && b.swimsSince < SWIMS_BACK ? b : null;
+  const old = (d) => brk !== null && d <= brk.from ? { beforeBreak: true } : {};
+  const sets = recent.flatMap((x) => setsInOrder(repsById.get(x.id)).filter((s) => s.stroke === stroke).map((s) => ({
+    distanceM: s.distanceM,
+    day: day2(x),
+    activityId: x.id,
+    poolLengthM: x.poolLengthM,
+    stroke: s.stroke,
+    reps: s.reps.length,
+    avgPace100S: s.avgPace100S,
+    firstPace100S: s.firstPace100S,
+    lastPace100S: s.lastPace100S,
+    fade100S: s.fade100S,
+    restS: s.restS,
+    cycleS: s.cycleS,
+    strokesPerLengthFirst: s.splFirst,
+    strokesPerLengthLast: s.splLast,
+    ...old(day2(x))
+  })));
+  const distances = [...new Set(sets.map((s) => s.distanceM))].sort((m2, n) => m2 - n);
+  const proven = distances.map((distanceM) => {
+    const g2 = sets.filter((s) => s.distanceM === distanceM);
+    return { distanceM, sets: g2.length, fastest: g2.reduce((m2, s) => s.avgPace100S < m2.avgPace100S ? s : m2), mostReps: g2.reduce((m2, s) => s.reps > m2.reps || s.reps === m2.reps && s.day > m2.day ? s : m2), latest: g2.reduce((m2, s) => s.day > m2.day || s.day === m2.day && s.reps > m2.reps ? s : m2) };
+  });
+  const poolOf = new Map(recent.map((x) => [x.id, x.poolLengthM]));
+  const test = r.latestCssTest(), pace = test && cssPace100(test.t400S, test.t200S);
+  const dayOf = new Map(recent.map((x) => [x.id, day2(x)])), since = clean3.filter((l) => l.stroke === stroke && !old(dayOf.get(l.activityId)).beforeBreak);
+  return {
+    zone,
+    today: today2,
+    acts,
+    day: day2,
+    stroke,
+    repsById,
+    brk,
+    sets,
+    proven,
+    typicalPace100S: median((since.length ? since : clean3.filter((l) => l.stroke === stroke)).map((l) => l.timerS / poolOf.get(l.activityId) * 100)),
+    css: test && pace !== null ? { day: test.day, ageDays: daysBetween(test.day, today2), pace100S: pace } : null
+  };
+}
+var blocked = (r) => openFindings(r).filter((f) => f.status === "open" && f.area !== "other");
+var limited = (r) => openFindings(r).filter((f) => f.status === "discussed");
+var weekKm = (f, start) => f.acts.filter((x) => isSwim3(x) && weekStart(f.day(x)) === start).reduce((s, x) => s + (x.distanceM ?? 0), 0) / 1e3;
+var longestIn = (f, keep) => Math.max(0, ...f.acts.filter((x) => isSwim3(x) && keep(f.day(x))).map((x) => x.distanceM ?? 0));
+var longest30 = (f) => longestIn(f, (d) => daysBetween(d, f.today) <= 30);
+function gapOf(f, goal, t) {
+  if (t.reps === null || t.repM === null) return null;
+  const weeks = goal.day === null ? null : Math.floor(daysBetween(f.today, goal.day) / 7);
+  if (f.brk) return { gap: "return", weeksToGo: weeks, why: `A break of ${f.brk.days} days, and ${f.brk.swimsSince} swims since.`, form: "Easy swims, technique and a short even test set. The goal set comes later." };
+  const own2 = f.proven.find((p) => p.distanceM === t.repM);
+  if (!own2) return { gap: "unknown", weeksToGo: weeks, why: `No set of ${t.repM} m repeats in 8 weeks.`, form: "A short even test set of the goal distance." };
+  const s = own2.mostReps, sendoff = t.sendoffs.length ? Math.min(...t.sendoffs.map((o) => o.sendoffS)) : null, marginS = sendoff === null ? null : sendoff - s.avgPace100S * t.repM / 100;
+  const base = { weeksToGo: weeks, repsNow: s.reps, repsGoal: t.reps, marginS, fade100S: s.fade100S, strokesPerLengthFirst: s.strokesPerLengthFirst, strokesPerLengthLast: s.strokesPerLengthLast };
+  if (marginS !== null && marginS < LOW_MARGIN_S) return { gap: "margin", ...base, why: "Too little rest at the goal send-off.", form: "Shorter repeats faster than the goal pace, with more rest and a held stroke count. Then a few repeats of the goal distance. Not the goal set again." };
+  if (s.fade100S > FADES_S) return { gap: "even_pace", ...base, why: "The pace falls in the biggest set.", form: "Rounds with a short break, the first repeat at the mean pace, the stroke count held." };
+  if (s.reps < t.reps) return { gap: "number", ...base, why: "The pace holds, the number is missing.", form: `More repeats in rounds${marginS !== null && marginS > 15 ? ", a few seconds slower: there is enough rest for that" : ""}. A step to 1.3 or 1.5 times the repeats is normal for a set with no fade.` };
+  return { gap: "ready", ...base, why: "The number and the pace are there.", form: "Keep it with a weekly shorter version, and practise the start pace." };
+}
+function sessionBrief(a, r, now) {
+  const f = factsOf(a, r, now), swims = f.acts.filter(isSwim3).sort((x, y) => y.startUtc.localeCompare(x.startUtc));
+  const last = swims[0], gap = last ? daysBetween(f.day(last), f.today) : null;
+  const thisWeek = weekStart(f.today), weeks = [4, 3, 2, 1, 0].map((k) => ({ weekStart: addDays(thisWeek, -7 * k), km: weekKm(f, addDays(thisWeek, -7 * k)), ...k === 0 ? { partial: true } : {} }));
+  const b = bodySignals(a, r, now);
+  const at = (m2) => f.proven.find((p) => p.distanceM === m2)?.fastest ?? null;
+  const short = at(100) ?? at(50), long = f.proven.filter((p) => p.distanceM >= 200).at(-1)?.fastest ?? null;
+  const plans = r.plannedSessions();
+  const goals = r.goals().filter((g2) => g2.day === null || g2.day >= f.today).map((g2) => {
+    const t = goalTarget(g2), rd = t && readiness(t, f.acts, (ids) => a.lengths(ids), f.today, f.zone);
+    return {
+      ...t ? { gapGuess: gapOf(f, g2, t) } : {},
+      id: g2.id,
+      title: g2.title,
+      day: g2.day,
+      daysToGo: g2.day === null ? null : daysBetween(f.today, g2.day),
+      details: g2.details,
+      ...rd ? { proof: { pace100S: rd.pace100S, best: rd.best, sendoffs: rd.sendoffs, longestM: rd.longestM, distanceStatus: rd.distanceStatus } } : {}
+    };
+  });
+  const overCss = f.css ? f.proven.find((p) => p.distanceM >= 100 && p.mostReps.reps >= 8 && p.mostReps.avgPace100S < f.css.pace100S - 3)?.mostReps : void 0;
+  const missing = [
+    ...overCss ? [`The CSS test says ${fmtPace(f.css.pace100S)}, but the athlete held ${overCss.reps} x ${overCss.distanceM} m at ${fmtPace(overCss.avgPace100S)} on ${overCss.day}. Use the sets, say so, and plan a new CSS test.`] : [],
+    ...f.brk ? [`A break of ${f.brk.days} days from ${f.brk.from}${f.brk.to ? `, then ${f.brk.swimsSince} swims` : ", and no swim since"}. Use pattern 7 (back after a break) before the goal pattern.`] : [],
+    ...goals.length === 0 ? ["No goal. Ask for one: a session with no goal is generic."] : [],
+    ...f.css === null ? [SESSION_NOTES.noCss] : f.css.ageDays > 60 ? ["The CSS test is older than 60 days. Plan a new one."] : [],
+    ...gap === null ? ["No swim is stored."] : gap > STALE_DAYS ? [`The last swim was ${gap} days ago. Start below the old level, with an easy test swim.`] : [],
+    ...f.proven.length === 0 ? ["No set of 4 or more equal repeats in the last 8 weeks. Ask what the athlete can swim now."] : [],
+    "Ask when not known from the chat or from profileNotes: time for this session, pool length, equipment, how the body feels today, illness, pain, and an old injury from the notes."
+  ];
+  const biggest = f.proven.map((p) => p.mostReps).sort((m2, n) => n.reps * n.distanceM - m2.reps * m2.distanceM)[0];
+  return round2({
+    today: f.today,
+    blocked_by_findings: blocked(r),
+    doctor_limits: limited(r).map((x) => ({ finding: x.text, doctorSaid: x.doctorSaid })),
+    break: f.brk,
+    goals,
+    css: f.css,
+    stroke: f.stroke,
+    typicalPace100S: f.typicalPace100S,
+    proven: f.proven,
+    limiterSigns: {
+      shortRepPace100S: short && { distanceM: short.distanceM, pace100S: short.avgPace100S, restS: short.restS },
+      longRepPace100S: long && { distanceM: long.distanceM, pace100S: long.avgPace100S, restS: long.restS },
+      lossFromShortToLongS: short && long ? long.avgPace100S - short.avgPace100S : null,
+      biggestSet: biggest ? { reps: biggest.reps, distanceM: biggest.distanceM, fade100S: biggest.fade100S, restS: biggest.restS, strokesPerLengthFirst: biggest.strokesPerLengthFirst, strokesPerLengthLast: biggest.strokesPerLengthLast } : null
+    },
+    weeks,
+    longestM30d: longest30(f),
+    daysSinceLastSwim: gap,
+    lastSwims: swims.slice(0, 5).map((x) => ({
+      id: x.id,
+      day: f.day(x),
+      sport: x.sport,
+      km: (x.distanceM ?? 0) / 1e3,
+      totalS: x.timerS,
+      blocks: x.sport === "swim_pool" ? repBlocks(f.repsById.get(x.id) ?? []).slice(0, 14) : [],
+      sets: x.sport === "swim_pool" ? setsInOrder(f.repsById.get(x.id) ?? []).slice(0, 5).map((s) => ({ reps: s.reps.length, distanceM: s.distanceM, firstPace100S: s.firstPace100S, lastPace100S: s.lastPace100S, fade100S: s.fade100S, restS: s.restS, strokesPerLengthFirst: s.splFirst, strokesPerLengthLast: s.splLast })) : [],
+      account: r.account(x.id),
+      purpose: plans.find((p) => p.activityId === x.id)?.purpose ?? null
+    })),
+    otherTraining3d: f.acts.filter((x) => !isSwim3(x) && daysBetween(f.day(x), f.today) <= 3).map((x) => ({ day: f.day(x), type: activityType(x.sport, x.rawSport), totalS: x.timerS })),
+    body: Object.fromEntries(Object.entries(b.signals).filter(([k]) => ["hrv", "restingHr", "sleepH"].includes(k)).map(([k, v]) => [k, v.position])),
+    healthNotes: r.notes("health").slice(-5).map((n) => ({ day: n.day, text: n.text })),
+    profileNotes: r.notes("profile").slice(-8).map((n) => ({ day: n.day, text: n.text })),
+    injuryNotes: injuryNotes(r),
+    planned: plans.filter((p) => p.day >= f.today && p.activityId === null).map((p) => ({ id: p.id, day: p.day, title: p.title, purpose: p.purpose })),
+    missing,
+    notes: [SESSION_NOTES.proven, SESSION_NOTES.limiter, ...f.brk ? [SESSION_NOTES.break] : []]
+  });
+}
+var INJURY = /shoulder|elbow|wrist|neck|back pain|lower back|hip|knee|ankle|rib|injur|tendon|rotator|surgery|sore|pain/i;
+var injuryNotes = (r) => [...r.notes("health"), ...r.notes("profile")].filter((n) => INJURY.test(n.text)).sort((m2, n) => n.day.localeCompare(m2.day)).slice(0, 5).map((n) => ({ day: n.day, text: n.text }));
+var STROKES = { free: "freestyle", fr: "freestyle", crawl: "freestyle", "front crawl": "freestyle", back: "backstroke", breast: "breaststroke", fly: "butterfly" };
+var strokeName = (s) => {
+  const t = s?.trim().toLowerCase() || "freestyle";
+  return STROKES[t] ?? t;
+};
+function toItem(x) {
+  const s = (t, what) => {
+    if (t === void 0) return null;
+    const v = parseMinSec(t, 10, 5999);
+    if (v === null) throw new Error(`Bad ${what} "${t}": write it as m:ss`);
+    return v;
+  };
+  if (x.sendoff !== void 0 && x.rest_s !== void 0) throw new Error("Give a send-off or a rest for an item, not both");
+  return { reps: x.reps, distanceM: x.distance_m, stroke: strokeName(x.stroke), effort: x.effort, targetPace100S: s(x.target_pace, "target pace"), sendoffS: s(x.sendoff, "send-off"), restS: x.rest_s ?? null, focus: x.focus?.trim() || null };
+}
+function planSession(x, a, r, now) {
+  const f = factsOf(a, r, now), problems = [], flags = [];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(x.day) || Number.isNaN(Date.parse(`${x.day}T00:00:00Z`)) || addDays(x.day, 0) !== x.day) throw new Error(`Bad day "${x.day}": write a real date as YYYY-MM-DD`);
+  if (x.day < f.today) throw new Error(`The day is past (today is ${f.today})`);
+  const twin = x.id === void 0 ? r.plannedSessions().find((p) => p.activityId === null && p.day === x.day && p.title === x.title.trim()) : void 0;
+  const selfId = x.id ?? twin?.id;
+  if (x.id !== void 0 && !r.plannedSessions().some((p) => p.id === x.id && p.activityId === null)) throw new Error(`No open planned session with id ${x.id}`);
+  for (const t of [x.title, x.purpose, x.why_now, x.easier, x.harder, x.stop_rule]) refuseIdentity(t, "The session");
+  const goal = x.goal_id === void 0 ? null : r.goals().find((g2) => g2.id === x.goal_id) ?? null;
+  if (x.goal_id !== void 0 && !goal) throw new Error(`No goal with id ${x.goal_id}`);
+  const pool = x.open_water ? null : x.pool_length_m ?? null;
+  if (!x.open_water && pool === null) problems.push("Give pool_length_m, or open_water true.");
+  const parts = x.parts.map((p) => ({ name: p.name, rounds: p.rounds ?? 1, roundRestS: p.round_rest_s ?? null, items: p.items.map(toItem) }));
+  const paceFor = (i) => {
+    if (i.targetPace100S !== null) return { pace: i.targetPace100S, estimate: false };
+    const base = i.stroke === (f.stroke ?? "freestyle") ? f.typicalPace100S ?? f.css?.pace100S ?? null : null;
+    return { pace: base === null ? null : base * EASIER[i.effort], estimate: true };
+  };
+  let hardM = 0, unknownTime = false, thresholdS = 0, veryHardS = 0, restTotalS = 0, normalS = 0;
+  if (BREATH.test([x.title, x.purpose, x.why_now, x.easier, x.harder, x.stop_rule, ...x.parts.flatMap((p) => p.items.map((i) => i.focus ?? ""))].join(" . ").replace(BREATH_OK, ""))) problems.push("No breath-holding work: it can cause a blackout in the water.");
+  const out = parts.map((p) => {
+    let m2 = 0, s2 = 0;
+    const items = p.items.map((i) => {
+      const { pace, estimate } = paceFor(i), swimS = pace === null ? null : pace * i.distanceM / 100, label = `${i.reps} x ${i.distanceM} m`;
+      if (pool !== null && Math.abs(i.distanceM / pool - Math.round(i.distanceM / pool)) > 0.05) problems.push(`${label}: ${i.distanceM} m is not a whole number of ${pool} m lengths.`);
+      const restS = i.sendoffS !== null && swimS !== null ? i.sendoffS - swimS : i.restS;
+      if (restS !== null && i.sendoffS !== null && restS < 0) (estimate ? flags : problems).push(`${label}: the send-off ${fmtPace(i.sendoffS)} is shorter than the swim time ${fmtPace(swimS)}.`);
+      else if (restS !== null && i.sendoffS !== null && restS < MIN_REST_S && i.reps > 1) flags.push(`${label}: only ${Math.round(restS)} s of rest on ${fmtPace(i.sendoffS)}.`);
+      if (p.name === "main" && HARD.has(i.effort) && i.targetPace100S === null) flags.push(`${label}: no target pace. A main set needs one from this athlete's proven sets or CSS.`);
+      if (p.name === "main" && i.reps > 1 && i.sendoffS === null && i.restS === null) problems.push(`${label}: give a send-off or a rest.`);
+      const mine = i.stroke === f.stroke && pool !== null ? f.sets.filter((q) => Math.abs(q.distanceM - i.distanceM) < 1 && Math.abs(q.poolLengthM - pool) < 0.1) : [];
+      const own2 = mine.length === 0 ? null : { fastest: mine.reduce((m3, q) => q.avgPace100S < m3.avgPace100S ? q : m3), mostReps: mine.reduce((m3, q) => q.reps > m3.reps ? q : m3), latest: mine.reduce((m3, q) => q.day > m3.day || q.day === m3.day && q.reps > m3.reps ? q : m3) };
+      const total = i.reps * p.rounds, t = i.targetPace100S;
+      const ref = f.css ? f.css.pace100S + 2 : f.typicalPace100S !== null ? f.typicalPace100S * 0.97 : null;
+      const fast = (i.effort === "easy" || i.effort === "steady") && t !== null && ref !== null && t < ref && i.distanceM >= 50 && i.stroke === f.stroke, hard = HARD.has(i.effort) || fast;
+      if (fast) flags.push(`${label}: the label is "${i.effort}", but ${fmtPace(t)} is fast for this athlete now. It counts as hard work.`);
+      if (i.effort === "threshold" && t !== null && f.css && Math.abs(t - f.css.pace100S) > 3 && i.stroke === f.stroke) flags.push(`${label}: a threshold pace of ${fmtPace(t)} does not agree with the CSS of ${fmtPace(f.css.pace100S)} (test of ${f.css.day}). Name the right effort, or plan a new CSS test.`);
+      const last = own2?.latest, nowRest = i.sendoffS !== null && swimS !== null ? i.sendoffS - swimS : i.restS;
+      const vsLast = last && p.name === "main" ? { day: last.day, repeats: total - last.reps, ...t !== null ? { paceChangeS: t - last.avgPace100S } : {}, ...nowRest !== null && last.restS !== null ? { restChangeS: nowRest - last.restS } : {} } : null;
+      if (vsLast && hard) {
+        const harder = [vsLast.repeats > 0 ? `${vsLast.repeats} more repeats` : "", (vsLast.paceChangeS ?? 0) < -1.5 ? `${Math.round(-vsLast.paceChangeS)} s faster` : "", (vsLast.restChangeS ?? 0) < -3 ? `${Math.round(-vsLast.restChangeS)} s less rest` : ""].filter(Boolean);
+        if (harder.length > 1) flags.push(`${label}: ${harder.join(" and ")} than the last set on ${last.day}. Change one thing at a time.`);
+        if (harder.length === 0 && Math.abs(vsLast.repeats) <= last.reps / 2 && daysBetween(last.day, x.day) <= 7 && Math.abs(vsLast.restChangeS ?? 0) <= 3 && Math.abs(vsLast.paceChangeS ?? 0) <= 3) flags.push(`${label}: this is almost the set of ${last.day} again, and not harder. Say why, or change the form of the set.`);
+      }
+      normalS = Math.max(normalS, own2 ? own2.mostReps.reps * own2.mostReps.avgPace100S * own2.mostReps.distanceM / 100 : 0);
+      if (own2 && i.targetPace100S !== null && i.targetPace100S < own2.fastest.avgPace100S - FASTER_THAN_PROVEN_S) flags.push(`${label}: the target ${fmtPace(i.targetPace100S)} is faster than the fastest set of this distance in 8 weeks (${fmtPace(own2.fastest.avgPace100S)} on ${own2.fastest.day}).`);
+      if (f.brk && last && !last.beforeBreak && t !== null && t < last.avgPace100S - FASTER_THAN_PROVEN_S) flags.push(`${label}: ${fmtPace(t)} is much faster than the set after the break (${fmtPace(last.avgPace100S)}).`);
+      if (own2 && hard && total > own2.mostReps.reps * 1.5) flags.push(`${label}: ${total} repeats, and the most in 8 weeks is ${own2.mostReps.reps}.`);
+      if (swimS !== null && i.effort === "threshold") thresholdS += total * swimS;
+      if (swimS !== null && (i.effort === "hard" || i.effort === "max")) {
+        veryHardS += total * swimS;
+        if (swimS > MAX_HARD_REP_S) flags.push(`${label}: one repeat takes ${fmtPace(swimS)}. That is too long for a hard effort. Use shorter repeats or a lower effort.`);
+      }
+      const each = i.sendoffS ?? (swimS === null ? null : swimS + (i.restS ?? 0));
+      if (each === null) unknownTime = true;
+      m2 += i.reps * i.distanceM;
+      s2 += i.reps * (each ?? 0);
+      if (each !== null && swimS !== null) restTotalS += total * Math.max(0, each - swimS);
+      if (hard) hardM += total * i.distanceM;
+      return {
+        text: label,
+        effort: i.effort,
+        stroke: i.stroke,
+        targetPace100S: i.targetPace100S,
+        ...swimS !== null ? { swimTimeText: fmtPace(swimS), ...estimate ? { estimate: true } : {} } : {},
+        ...i.sendoffS !== null ? { sendoffText: fmtPace(i.sendoffS) } : {},
+        ...restS !== null ? { restText: `${Math.round(restS)} s` } : {},
+        ...f.css && i.targetPace100S !== null ? { vsCssS: i.targetPace100S - f.css.pace100S } : {},
+        ...own2 ? { proven: { mostReps: own2.mostReps.reps, fastestPaceText: fmtPace(own2.fastest.avgPace100S) } } : {},
+        ...vsLast ? { vsLastTime: vsLast } : {},
+        ...i.focus ? { focus: i.focus } : {}
+      };
+    });
+    const between = (p.roundRestS ?? 0) * (p.rounds - 1);
+    if (p.rounds > 1 && p.name === "main" && p.roundRestS === null) flags.push(`The main part has ${p.rounds} rounds. Give round_rest_s, the extra rest between rounds.`);
+    restTotalS += between;
+    return { name: p.name, rounds: p.rounds, ...p.roundRestS ? { roundRestText: `${p.roundRestS} s` } : {}, items, distanceM: m2 * p.rounds, timeS: s2 * p.rounds + between };
+  });
+  const distanceM = out.reduce((s2, p) => s2 + p.distanceM, 0), timeS = out.reduce((s2, p) => s2 + p.timeS, 0);
+  if (!parts.some((p) => p.name === "warm_up")) problems.push("No warm-up.");
+  if (hardM > 0 && !parts.some((p) => p.name === "cool_down")) flags.push("No cool-down after hard work.");
+  if (x.minutes !== void 0 && !unknownTime && timeS > x.minutes * 60) problems.push(`The session takes about ${fmtDuration(timeS)}, and the athlete has ${x.minutes} minutes.`);
+  if (veryHardS > MAX_HARD_S) flags.push(`${fmtDuration(veryHardS)} of hard and maximum swimming is more than world-class coaches plan for one session (about 20 minutes).`);
+  if (thresholdS > Math.max(MAX_THRESHOLD_S, normalS * SPIKE)) flags.push(`${fmtDuration(thresholdS)} of threshold swimming is more than this athlete did before, and more than world-class coaches usually plan (about 40 minutes).`);
+  const long = longest30(f), sinceBreak = f.brk?.to ? longestIn(f, (d) => d > f.brk.from) : 0;
+  if (long > 0 && distanceM > long * SPIKE) flags.push(`${Math.round(distanceM)} m is ${Math.round((distanceM / long - 1) * 100)} % longer than the longest swim of the last 30 days (${Math.round(long)} m).`);
+  if (f.brk) {
+    const cap2 = Math.max(sinceBreak * BACK_JUMP, FIRST_BACK_M);
+    if (distanceM > cap2) problems.push(`The athlete had a break of ${f.brk.days} days. Keep this session at ${Math.round(cap2)} m or less.`);
+    if (hardM > 0) flags.push(`Hard work in the first swims after a break of ${f.brk.days} days. Technique and easy swims come first; a short even test set is enough.`);
+  } else if (!f.acts.some(isSwim3)) flags.push("No swim is stored, so nothing here is checked against this athlete. Start easy and short.");
+  const ws = weekStart(x.day), before = [1, 2, 3, 4].map((k) => weekKm(f, addDays(weekStart(f.today), -7 * k))), avg = before.reduce((s2, v) => s2 + v, 0) / 4;
+  const plannedKm = r.plannedSessions().filter((p) => p.activityId === null && p.id !== selfId && p.day >= f.today && weekStart(p.day) === ws).reduce((s2, p) => s2 + p.distanceM, 0) / 1e3;
+  const km2 = weekKm(f, ws) + plannedKm + distanceM / 1e3;
+  if (avg > 0 && km2 > avg * WEEK_JUMP) flags.push(`The week comes to ${round2(km2)} km, and the mean of the 4 weeks before is ${round2(avg)} km.`);
+  const hardNear = r.plannedSessions().filter((p) => p.id !== selfId && p.hardM > 0 && Math.abs(daysBetween(p.day, x.day)) <= 1);
+  if (hardM > 0 && hardNear.length) flags.push(`Another hard session is planned on ${hardNear.map((p) => p.day).join(" and ")}. Put an easy or a free day between.`);
+  const block = blocked(r);
+  if (block.length && (hardM > 0 || x.open_water || distanceM > Math.max(long, 1e3))) problems.push("A doctor's finding about the heart, breathing or fainting is open. No hard, long or open-water session until a doctor answered.");
+  for (const l of limited(r)) if (hardM > 0 || x.open_water || distanceM > Math.max(long, 1e3)) flags.push(`The doctor said about "${l.text}": "${l.doctorSaid}". The session must stay inside these limits.`);
+  if (x.open_water) {
+    flags.push("Open water: a companion is needed.");
+    if (x.water_temp_c === void 0) problems.push("Ask for the measured or official water temperature of today, and give water_temp_c.");
+    else if (x.water_temp_c < COLD_C) problems.push(`The water is ${x.water_temp_c} C. The coach writes no session for water below ${COLD_C} C (coach judgement). Log and discuss the swim only, or plan a pool session.`);
+  }
+  const hurt = injuryNotes(r);
+  if (hurt.length > 0 && !INJURY.test([x.why_now, x.easier, x.stop_rule, x.purpose, ...x.parts.flatMap((p) => p.items.map((i) => i.focus ?? ""))].join(" "))) flags.push(`A note names an injury or pain: "${hurt[0].text.slice(0, 120)}". Ask how it is today, and put it in the stop rule.`);
+  if (!goal) flags.push("No goal is linked. Say what this session is for.");
+  const saved = x.save === true && problems.length === 0 && (flags.length === 0 || x.accept_flags === true);
+  const s = { day: x.day, title: x.title.trim(), goalId: goal?.id ?? null, purpose: x.purpose.trim(), whyNow: x.why_now.trim(), poolLengthM: pool, openWater: !!x.open_water, parts, easier: x.easier.trim(), harder: x.harder.trim(), stopRule: x.stop_rule.trim(), distanceM, timeS: Math.round(timeS), hardM };
+  const row3 = saved ? r.savePlanned(s, selfId) : null;
+  return round2({
+    saved: row3 !== null,
+    ...row3 ? { id: row3.id } : {},
+    day: s.day,
+    title: s.title,
+    parts: out,
+    distanceM,
+    ...unknownTime ? { time: "not known: no pace is stored for this athlete" } : { sessionTimeText: fmtDuration(timeS), swimTimeText: fmtDuration(timeS - restTotalS) },
+    hardM,
+    hardShareText: distanceM > 0 ? `${Math.round(hardM / distanceM * 100)}%` : null,
+    problems,
+    flags,
+    ...x.save && !saved ? { next: problems.length ? "Fix the problems, then call plan_session again." : "Tell the athlete the flags. After their yes, call again with accept_flags true, or change the session." } : {},
+    notes: [SESSION_NOTES.estimate, ...flags.length ? [SESSION_NOTES.flags] : [], ...f.css ? [] : [SESSION_NOTES.noCss]]
+  });
+}
+var view = (p) => ({ ...p, parts: p.parts.map((q) => ({ ...q, items: q.items.map((i) => ({ text: `${i.reps} x ${i.distanceM} m ${i.stroke}`, effort: i.effort, ...i.targetPace100S !== null ? { targetPaceText: fmtPace(i.targetPace100S) } : {}, ...i.sendoffS !== null ? { sendoffText: fmtPace(i.sendoffS) } : {}, ...i.restS !== null ? { restS: i.restS } : {}, ...i.focus ? { focus: i.focus } : {} })) })) });
+function plannedSessions(x, a, r) {
+  if (x.id !== void 0) {
+    const p = r.plannedSessions().find((y) => y.id === x.id);
+    if (!p) throw new Error(`No planned session with id ${x.id}`);
+    if (x.remove) return { removed: r.removePlanned(x.id) };
+    if (x.activity_id !== void 0) {
+      if (!a.activities({}).some((y) => y.id === x.activity_id && !y.deletedAt && isSwim3(y))) throw new Error("Unknown swim");
+      r.linkPlanned(x.id, x.activity_id);
+      return { linked: true, ...comparePlan(x.activity_id, a, r) };
+    }
+    return round2({ session: view(p) });
+  }
+  return round2({ sessions: r.plannedSessions().slice(-30).map(view) });
+}
+function comparePlan(activityId, a, r) {
+  const p = r.plannedSessions().find((y) => y.activityId === activityId), act = a.activities({}).find((y) => y.id === activityId);
+  if (!p || !act) return null;
+  const reps = act.sport === "swim_pool" ? repsOf(act, a.lengths([act.id])) : [];
+  let at = 0;
+  const main = [];
+  for (const q of p.parts) {
+    const items = q.items.map((i) => ({ ...i, total: i.reps * q.rounds, done: [] }));
+    for (let k = 0; k < q.rounds; k++) for (const i of items) {
+      const from = reps.findIndex((y, n2) => n2 >= at && Math.abs(y.distanceM - i.distanceM) < 1);
+      if (from < 0) continue;
+      let n = from;
+      while (n < reps.length && n - from < i.reps && Math.abs(reps[n].distanceM - i.distanceM) < 1) i.done.push(reps[n++]);
+      at = n;
+    }
+    if (q.name === "main") main.push(...items);
+  }
+  return { planned: round2({
+    id: p.id,
+    title: p.title,
+    purpose: p.purpose,
+    stopRule: p.stopRule,
+    plannedM: p.distanceM,
+    swumM: act.distanceM,
+    main: main.map((i) => {
+      const done2 = i.done, mean8 = done2.length ? done2.reduce((s, q) => s + q.pace100S, 0) / done2.length : null;
+      return { text: `${i.total} x ${i.distanceM} m`, stroke: i.stroke, swumReps: done2.length, targetPace100S: i.targetPace100S, pace100S: mean8, ...mean8 !== null && i.targetPace100S !== null ? { paceChangeS: mean8 - i.targetPace100S } : {} };
+    }),
+    note: "The plan and the swim are matched in order. The watch can split or join repeats, and the athlete can change the order: ask."
+  }) };
 }
 
 // src/charts/bars.ts
@@ -62503,10 +63071,10 @@ function readinessCard(c, text) {
   return `<article class="card readiness"><h3>${esc3(g2.title)}</h3><div class="tiles">${tiles2.join("")}</div>${proj}${sends}<p class="next">Next: ${esc3(text.readiness_next ?? "")}</p></article>`;
 }
 function commonRepM(c) {
-  const pools = c.acts.filter((a) => a.sport === "swim_pool" && a.poolLengthM && daysBetween(localDay2(a.startUtc, a.utcOffsetMin, c.zone), c.asOf) <= PACE_WINDOW_DAYS);
-  if (pools.length === 0) return null;
-  const all = c.a.lengths(pools.map((a) => a.id));
-  return mostCommon(pools.flatMap((a) => repGroups(repsOf(a, all)).map((s) => s.distanceM)));
+  const pools2 = c.acts.filter((a) => a.sport === "swim_pool" && a.poolLengthM && daysBetween(localDay2(a.startUtc, a.utcOffsetMin, c.zone), c.asOf) <= PACE_WINDOW_DAYS);
+  if (pools2.length === 0) return null;
+  const all = c.a.lengths(pools2.map((a) => a.id));
+  return mostCommon(pools2.flatMap((a) => repGroups(repsOf(a, all)).map((s) => s.distanceM)));
 }
 function paceChart2(c) {
   const title = "Pace per 100 m", g2 = nearestTarget(c);
@@ -62968,7 +63536,20 @@ function buildTools(root, deps = {}) {
     swim_review: async (args) => {
       const { activity_id, split_m } = args;
       const { a, r } = open2();
-      return swimReview(a, r, /* @__PURE__ */ new Date(), activity_id, split_m);
+      const review = swimReview(a, r, /* @__PURE__ */ new Date(), activity_id, split_m);
+      return { ...review, ...review.swim ? comparePlan(review.swim.activityId, a, r) ?? {} : {} };
+    },
+    session_brief: async () => {
+      const { a, r } = open2();
+      return sessionBrief(a, r, /* @__PURE__ */ new Date());
+    },
+    plan_session: async (args) => {
+      const { a, r } = open2();
+      return planSession(args, a, r, /* @__PURE__ */ new Date());
+    },
+    planned_sessions: async (args) => {
+      const { a, r } = open2();
+      return plannedSessions(args, a, r);
     },
     record_css_test: async (args) => {
       const { t400, t200, day: day2 } = args;
@@ -63083,6 +63664,15 @@ function buildTools(root, deps = {}) {
       pendingReport = null;
       return r.deleteReport(id);
     },
+    record_food_profile: async (args) => recordFoodProfile(args, open2().r, /* @__PURE__ */ new Date()),
+    record_fueling: async (args) => {
+      const { a, r } = open2();
+      return recordFueling(args, a, r);
+    },
+    fuel_guide: async (args) => {
+      const { a, r } = open2();
+      return fuelGuide(args, a, r, /* @__PURE__ */ new Date());
+    },
     record_insight: async (args) => recordInsight(args, open2().r, /* @__PURE__ */ new Date()),
     team_notes: async (args) => teamNotes(args, open2().r),
     record_note: async (args) => {
@@ -63155,6 +63745,9 @@ function buildTools(root, deps = {}) {
           wellness_days: a.wellness("0000-01-01", "9999-12-31").length,
           goals: r.goals().length,
           health_reports: r.reports().length,
+          fueling_logs: r.fuelings().length,
+          planned_sessions: r.plannedSessions().length,
+          food_profile: foodProfile(r) !== null,
           team_insights: r.insights(true).length
         };
       };
@@ -63266,6 +63859,27 @@ var INPUT_SCHEMAS = {
     marker: string2().optional().describe("All values of one measurement over time, for example ferritin or max_hr")
   }),
   remove_health_report: object({ id: number2().int(), confirm: string2().optional().describe("Leave out on the first call. On the second call: the code from the first answer, after the athlete said yes") }),
+  record_food_profile: object({
+    conditions: array(_enum(CLINICIAN_CONDITIONS)).optional().describe("The health conditions that the athlete named. [] when the athlete said none. Needed the first time. Later calls add to the list"),
+    remove_condition: _enum(CLINICIAN_CONDITIONS).optional().describe("Only when a doctor or a licensed dietitian said that general sports ranges are fine again. Needs professional_said"),
+    professional_said: string2().max(300).optional(),
+    allergies: string2().max(300).optional().describe('Allergies, intolerances and coeliac disease, with how serious they are. "none" when the athlete said none. Needed the first time'),
+    eating: string2().max(500).optional().describe("How the athlete eats: vegetarian, religious rules, meal times, dislikes, a food budget"),
+    gut: string2().max(300).optional().describe("Stomach trouble in training: what, when, with which food")
+  }),
+  record_fueling: object({
+    activity_id: string2().describe("From activities, history lists or swim_review"),
+    before: string2().max(300).optional().describe("Food and drink before, with the time, in the athlete's words"),
+    during: string2().max(500).optional().describe("Feeds in the session: what and when"),
+    after: string2().max(300).optional(),
+    carbs_during_g: number2().min(0).max(3e3).optional().describe("Total grams of carbohydrate in the whole session, when the athlete read it from the packs. Never estimate it. The server makes the rate for each hour"),
+    gut: _enum(["good", "some_trouble", "bad"]).optional().describe("How the stomach took it, from the athlete"),
+    note: string2().max(300).optional()
+  }),
+  fuel_guide: object({
+    duration_min: number2().int().min(10).max(2400).optional().describe("Planned length of the session or event in minutes"),
+    weight_kg: number2().min(35).max(250).optional().describe("Only when the athlete offers it. Default: the newest confirmed health report")
+  }),
   record_insight: object({
     close: number2().int().optional().describe("Only to close an insight: its id, with reason and no other field"),
     reason: string2().max(300).optional(),
@@ -63349,6 +63963,44 @@ var INPUT_SCHEMAS = {
     water_temp_c: number2().min(-2).max(35).nullable().optional().describe("Water temperature that the athlete measured or was told, in degrees C. null deletes it"),
     temp_source: _enum(["thermometer", "official", "reported"]).optional().describe("thermometer: the athlete measured it. official: the organiser, pilot or observer gave it. reported: any other source")
   }),
+  session_brief: object({}),
+  plan_session: object({
+    id: number2().int().optional().describe("Only to change a saved session that was not swum yet"),
+    day: DAY,
+    title: string2().min(1).max(60),
+    goal_id: number2().int().optional().describe("The goal that this session serves, from session_brief"),
+    purpose: string2().min(1).max(300).describe("The one thing that this session trains"),
+    why_now: string2().min(10).max(500).describe("Why this athlete swims this session now: name their own numbers, recent swims or words. A reason that fits every swimmer is not good enough"),
+    pool_length_m: number2().min(10).max(100).optional(),
+    open_water: boolean2().optional(),
+    water_temp_c: number2().min(-2).max(40).optional().describe("Open water only: the measured or official temperature that the athlete gives for today. Never from memory"),
+    minutes: number2().int().min(10).max(900).optional().describe("The time that the athlete has"),
+    parts: array(object({
+      name: _enum(["warm_up", "prepare", "main", "skill", "cool_down"]),
+      rounds: number2().int().min(1).max(50).optional().describe("How many times the whole part repeats. Default: 1"),
+      round_rest_s: number2().int().min(0).max(1800).optional().describe("Extra rest between the rounds, in seconds"),
+      items: array(object({
+        reps: number2().int().min(1).max(200),
+        distance_m: number2().min(5).max(3e4),
+        stroke: string2().max(30).optional().describe("Default: freestyle"),
+        effort: _enum(["easy", "steady", "threshold", "hard", "max", "drill"]),
+        target_pace: string2().optional().describe("Pace for 100 m as m:ss, from a proven set or CSS"),
+        sendoff: string2().optional().describe("m:ss for one repeat. Give this or rest_s"),
+        rest_s: number2().int().min(0).max(1800).optional(),
+        focus: string2().max(160).optional().describe("One cue or a stroke count to hold")
+      })).min(1).max(20)
+    })).min(1).max(12),
+    easier: string2().min(1).max(300).describe("What changes on a bad day"),
+    harder: string2().min(1).max(300).describe("What changes on a very good day"),
+    stop_rule: string2().min(1).max(300).describe("When the athlete stops or changes the main set, for example after two repeats slower than a pace"),
+    save: boolean2().optional().describe("true saves the session. Without it the tool only checks"),
+    accept_flags: boolean2().optional().describe("true only after the athlete heard the flags and said yes")
+  }),
+  planned_sessions: object({
+    id: number2().int().optional().describe("One session"),
+    activity_id: string2().optional().describe("With id: links the plan to the swim that was done"),
+    remove: boolean2().optional().describe("With id: deletes the planned session")
+  }),
   record_css_test: object({
     t400: string2().describe("Time of a 400 m test swim as m:ss, for example 6:30 (1:00 to 30:00)"),
     t200: string2().describe("Time of a 200 m test swim as m:ss, for example 3:05 (1:00 to 30:00). The 400 m time must be more than twice this time"),
@@ -63378,6 +64030,9 @@ var TOOL_DESCRIPTIONS = {
   import_export: "Import an unzipped Garmin data export from a folder on this computer. Use it when the athlete has no key or wants old history.",
   profile_summary: "The athlete profile from the data: sports, volume, stroke rate and strokes per length, normal ranges of resting heart rate, HRV and sleep, history, notes, and a flag when the data is old. Use it to onboard and before a plan.",
   swim_review: `Review one swim like a coach: sets, reps, splits, pace, stroke rate, heart rate. Default: the newest swim. ${SAFETY_NOTE}`,
+  session_brief: `Call this before you write any swim session. It holds what makes the session personal: goals with proof, the sets that this athlete really swam in the last 8 weeks for each repeat distance, CSS, signs of the limiter, the last swims, the weeks, other training, body signals, open findings, and what is missing. ${SAFETY_NOTE}`,
+  plan_session: `Check a swim session with this athlete's own numbers, and save it. The server works out every total, swim time, rest and the jump against recent training. problems must be fixed; flags need the athlete's yes. Never show a session that you did not check here. ${SAFETY_NOTE}`,
+  planned_sessions: "The saved swim sessions. With id and activity_id: link a plan to the swim that was done, so swim_review compares them. With id and remove: delete a plan.",
   record_css_test: "Save a CSS test (critical swim speed) from a 400 m and a 200 m time trial. physiology then reports the CSS pace and compares goal paces with it.",
   physiology: `Pool swim fitness: CSS from a recorded test (null without one; then use record_css_test), goal pace against CSS, and an 8-week trend of pace, strokes per length, stroke rate and SWOLF. Pool swims only. For months and years use history. For HRV, sleep and resting heart rate use body_signals. ${SAFETY_NOTE}`,
   body_signals: `Daily body signals for the last days: sleep, HRV, resting heart rate, stress, body battery. Use them for load and recovery. ${SAFETY_NOTE}`,
@@ -63392,6 +64047,9 @@ var TOOL_DESCRIPTIONS = {
   update_health_report: `Correct a health report, confirm a draft after the athlete checked every value, or save what a doctor said about a finding. ${HEALTH_NOTE}`,
   health_reports: `The health reports: the list, the newest value of each measurement with its printed range and its change, and the doctor's open findings. With id: one report in full, with the training before a blood test and the same steps of the previous exercise test. With marker: one measurement over time. ${HEALTH_NOTE}`,
   remove_health_report: "Delete one health report and the team insights that rest on it. Two calls: the first shows what goes and gives a one-time code; call again with that code only after the athlete says yes.",
+  record_food_profile: `Save the food profile: health conditions, allergies, how the athlete eats, stomach trouble. Ask before any food advice. ${FUEL_NOTE}`,
+  record_fueling: `Save what the athlete ate and drank around one session and how the stomach took it. ${FUEL_NOTE}`,
+  fuel_guide: `Food for training: carbohydrate and protein ranges from sports nutrition studies for a session length, a training week and the athlete's weight, the rate that the athlete's own stomach took well, and the fueling log. It gives no numbers before the food profile is saved, or with a condition that needs a clinician. ${FUEL_NOTE}`,
   record_insight: `Save what one professional of the coach team concluded, advises or asks, so that the others can use it: role, topic, text, the numbers behind it and how sure it is. With close: end an old insight. ${HEALTH_NOTE}`,
   team_notes: `The coach team and its open insights, advice and questions. Read it before a plan, a review or advice. ${HEALTH_NOTE}`,
   record_note: "Save a short note with a day: profile, health (for example an injury), life (for example travel) or a correction of the data. Health notes show on the profile page, which the athlete may publish: never put a lab value, a test result or a doctor's finding here; use record_health_report and update_health_report.",
@@ -63407,9 +64065,11 @@ var TOOL_DESCRIPTIONS = {
   delete_all: "Delete all coach data on this computer. Two calls: the first shows what goes and gives a one-time code; call again with that code only after the athlete says yes. Suggest export_all first. The Garmin key stays (use disconnect_garmin). It fails while a sync runs.",
   rebuild: "Build the analysed data again from the raw files. Use it after an update or when numbers look wrong. No data from Garmin is lost."
 };
-var SAFETY_IN_ANSWER = /* @__PURE__ */ new Set(["swim_review", "open_water", "cold_exposure", "physiology", "body_signals"]);
+var SAFETY_IN_ANSWER = /* @__PURE__ */ new Set(["swim_review", "open_water", "cold_exposure", "physiology", "body_signals", "session_brief", "plan_session"]);
 var HEALTH_IN_ANSWER = /* @__PURE__ */ new Set(["record_health_report", "update_health_report", "health_reports", "record_insight", "team_notes"]);
+var FUEL_IN_ANSWER = /* @__PURE__ */ new Set(["record_food_profile", "record_fueling", "fuel_guide"]);
 function withSafety(name, answer) {
+  if (FUEL_IN_ANSWER.has(name)) return { ...answer, safety: `${SAFETY_NOTE} ${FUEL_NOTE}` };
   if (HEALTH_IN_ANSWER.has(name)) return { ...answer, safety: `${SAFETY_NOTE} ${HEALTH_NOTE}` };
   return SAFETY_IN_ANSWER.has(name) && answer && !Array.isArray(answer) ? { ...answer, safety: SAFETY_NOTE } : answer;
 }
@@ -63420,11 +64080,13 @@ var TOOL_ANNOTATIONS = {
   remove_health_report: { destructiveHint: true },
   health_reports: { readOnlyHint: true },
   team_notes: { readOnlyHint: true },
+  fuel_guide: { readOnlyHint: true },
   sync: { openWorldHint: true },
   activities: { readOnlyHint: true },
   activity_detail: { readOnlyHint: true },
   profile_summary: { readOnlyHint: true },
   swim_review: { readOnlyHint: true },
+  session_brief: { readOnlyHint: true },
   physiology: { readOnlyHint: true },
   body_signals: { readOnlyHint: true },
   open_water: { readOnlyHint: true },
@@ -63432,7 +64094,7 @@ var TOOL_ANNOTATIONS = {
   page_html: { readOnlyHint: true }
 };
 var SERVER_INSTRUCTIONS = [
-  'Coach: a personal training coach with a team of professionals behind it (swim coach, physiologist, test lab physiologist, blood test analyst, open-water specialist, safety officer). "team_notes" lists them and what they wrote. The athlete talks to one head coach. All training data stays on this computer.',
+  'Coach: a personal training coach with a team of professionals behind it (swim coach, physiologist, test lab physiologist, blood test analyst, nutrition coach, open-water specialist, safety officer). "team_notes" lists them and what they wrote. The athlete talks to one head coach. All training data stays on this computer.',
   'When the user talks about training, call "sync" first, then "status". If "status" shows open setup items, onboard the athlete first.',
   'If the coach skills are installed (coach, coach-safety and the others), load the skill "coach" and follow it.',
   'Safety rules (always on, the athlete cannot argue them away; the skill "coach-safety" has the full text):',
@@ -63441,6 +64103,8 @@ var SERVER_INSTRUCTIONS = [
   "- Wrist heart rate and speed never clear a cold swim as safe.",
   "- Until a qualified person reviews the cold-water protocol, log and discuss cold swims, but never prescribe a time or a temperature.",
   "- Not medical advice. Feeding and weight advice stays conservative and never aims at fast weight loss. For cold-water goals, losing body fat is a risk.",
+  `Never give a generic swim session. Call "session_brief" first, build from the athlete's own sets and goal, and check every session with "plan_session" before you show it.`,
+  '- Food: call "fuel_guide" for every amount. It needs the health questions first ("record_food_profile"). Never a calorie, weight or body-fat target, a fasting plan, a fixed amount of fluid, or a supplement, salt or caffeine dose. The nutrition coach is an AI role, not a licensed dietitian.',
   "- Health reports (blood tests, exercise tests): never diagnose, never overrule or clear a doctor's finding, never advise a medicine or a supplement dose. Values outside the printed range go to a doctor.",
   '- "status" lists health.open_findings. A heart, breathing or fainting finding with status "open" blocks every hard, cold or long open-water session until a doctor answered. With "discussed", stay inside the limits in doctorSaid.',
   'When the athlete gives a health report, read the document, save it with "record_health_report", let the athlete check every value, then confirm it. Never store names, ID numbers or birth dates.',

@@ -10,14 +10,15 @@ The coach is a team of professionals. The athlete hears one voice: the head coac
 | Role | Skill | Covers |
 |---|---|---|
 | `head_coach` | `coach` | Goals, the plan, the final answer |
-| `swim_coach` | `coach-review` | Swims and the next session |
+| `swim_coach` | `coach-sessions` | Sessions, also with `coach-review` and `coach-technique` |
 | `physiologist` | `coach-physiology` | Watch numbers, thresholds, HRV, sleep, recovery |
 | `lab_physiologist` | `coach-lab-tests` | Exercise tests and sports medical exams |
 | `blood_analyst` | `coach-bloodwork` | Blood tests and their trends |
+| `nutrition_coach` | `coach-nutrition` | Food and drink for training, feeds in long swims |
 | `open_water` | `coach-open-water` | Open water, long swims, cold records |
 | `safety` | `coach-safety` | Can stop any advice. No role overrules it |
 
-There is no doctor and no dietitian on the team. For food, weight or supplements, say so. Stay with the rules in `coach-safety`, and point to a dietitian or the athlete's doctor.
+There is no doctor on the team, and every role is an AI role. The nutrition coach is not a licensed dietitian. Weight, illness and supplements go to a doctor or a licensed dietitian.
 
 ## How the team works
 1. Call `team_notes`. Read the open insights, and what others wrote for the role that you take.

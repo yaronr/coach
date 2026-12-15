@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { dirname } from 'node:path';
 import { ensureDir, privateFile } from '../private.js';
-import type { CssTest, Goal, HealthReport, HealthReportData, Insight, Note, SessionAccount, SwimFact, TempSource } from '../types.js';
+import type { CssTest, Fueling, Goal, HealthReport, HealthReportData, Insight, Note, PlannedSession, SessionAccount, SwimFact, TempSource } from '../types.js';
 
 export interface RecordsStore {
   addNote(n: Omit<Note, 'id' | 'createdAt'>): Note;
@@ -33,6 +33,16 @@ export interface RecordsStore {
   closeInsight(id: number, reason: string): Insight;
   /** Newest first. Closed ones only when asked. */
   insights(closed?: boolean): Insight[];
+  /** A second save of the same session replaces the first. */
+  saveFueling(f: Fueling): void;
+  fueling(activityId: string): Fueling | null;
+  fuelings(): Fueling[];
+  /** Adds a planned session, or replaces the one with this id. */
+  savePlanned(s: Omit<PlannedSession, 'id' | 'createdAt' | 'activityId'>, id?: number): PlannedSession;
+  /** By day. */
+  plannedSessions(): PlannedSession[];
+  linkPlanned(id: number, activityId: string): void;
+  removePlanned(id: number): boolean;
   /** All or nothing. */
   tx<T>(f: () => T): T;
   setSetting(key: string, value: string): void;
@@ -57,6 +67,8 @@ CREATE TABLE IF NOT EXISTS health_report (id INTEGER PRIMARY KEY AUTOINCREMENT, 
 CREATE TABLE IF NOT EXISTS insight (id INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT NOT NULL, kind TEXT NOT NULL, day TEXT NOT NULL, topic TEXT NOT NULL,
   text TEXT NOT NULL, basis TEXT NOT NULL, confidence TEXT NOT NULL, report_ids TEXT NOT NULL, for_roles TEXT NOT NULL,
   closed_at TEXT, closed_reason TEXT, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS fueling (activity_id TEXT PRIMARY KEY, data TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS planned_session (id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL, data TEXT NOT NULL, activity_id TEXT, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS page_address (page TEXT PRIMARY KEY, slug TEXT NOT NULL, url TEXT NOT NULL);
 `;
@@ -83,6 +95,8 @@ export function openRecords(file: string): RecordsStore {
   const toInsight = (r: Row): Insight => ({ id: Number(r.id), role: r.role, kind: r.kind, day: r.day, topic: r.topic, text: r.text, basis: r.basis, confidence: r.confidence,
     reportIds: JSON.parse(r.report_ids), forRoles: JSON.parse(r.for_roles), closedAt: r.closed_at ?? null, closedReason: r.closed_reason ?? null, createdAt: r.created_at });
   const insightOf = (id: number): Insight => toInsight(db.prepare('SELECT * FROM insight WHERE id = ?').get(id) as Row);
+  const plannedOf = (): PlannedSession[] => (db.prepare('SELECT * FROM planned_session ORDER BY day, id').all() as Row[])
+    .map((r) => ({ ...JSON.parse(r.data), id: Number(r.id), activityId: r.activity_id ?? null, createdAt: r.created_at }) as PlannedSession);
   const tx = <T>(f: () => T): T => {
     db.exec('BEGIN IMMEDIATE');
     try { const x = f(); db.exec('COMMIT'); return x; } catch (e) { db.exec('ROLLBACK'); throw e; }
@@ -186,6 +200,29 @@ export function openRecords(file: string): RecordsStore {
       return insightOf(id);
     },
     insights: (closed = false) => (db.prepare(`SELECT * FROM insight ${closed ? '' : 'WHERE closed_at IS NULL'} ORDER BY day DESC, id DESC`).all() as Row[]).map(toInsight),
+    saveFueling(f) {
+      db.prepare('INSERT INTO fueling (activity_id, data, created_at) VALUES (?,?,?) ON CONFLICT(activity_id) DO UPDATE SET data = excluded.data').run(f.activityId, JSON.stringify(f), new Date().toISOString());
+    },
+    fueling(activityId) {
+      const r = db.prepare('SELECT data FROM fueling WHERE activity_id = ?').get(activityId) as Row | undefined;
+      return r ? (JSON.parse(r.data) as Fueling) : null;
+    },
+    fuelings: () => (db.prepare('SELECT data FROM fueling').all() as Row[]).map((r) => JSON.parse(r.data) as Fueling),
+    savePlanned(s, id) {
+      const data = JSON.stringify(s);
+      if (id !== undefined) {
+        if (Number(db.prepare('UPDATE planned_session SET day = ?, data = ? WHERE id = ?').run(s.day, data, id).changes) === 0) throw new Error(`No planned session with id ${id}`);
+        return plannedOf().find((p) => p.id === id)!;
+      }
+      const res = db.prepare('INSERT INTO planned_session (day, data, created_at) VALUES (?,?,?)').run(s.day, data, new Date().toISOString());
+      return plannedOf().find((p) => p.id === Number(res.lastInsertRowid))!;
+    },
+    plannedSessions: plannedOf,
+    linkPlanned(id, activityId) {
+      // One swim answers one plan.
+      tx(() => { db.prepare('UPDATE planned_session SET activity_id = NULL WHERE activity_id = ?').run(activityId); db.prepare('UPDATE planned_session SET activity_id = ? WHERE id = ?').run(activityId, id); });
+    },
+    removePlanned: (id) => Number(db.prepare('DELETE FROM planned_session WHERE id = ?').run(id).changes) > 0,
     tx,
     setSetting(key, value) {
       db.prepare('INSERT INTO setting (key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, value);

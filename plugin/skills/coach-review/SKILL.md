@@ -13,7 +13,7 @@ Call `swim_review` (`activity_id` for an older swim). Read `notes`: they mark gu
 ## 2. What was swum
 If `account` is null:
 - Ask whether a coach prescribed this swim. Wait. Never guess it. Do not call `record_swim_account` before the athlete answers.
-  - Yes: ask what was done differently from the plan. No plan is stored. If an earlier chat gave the set, `prescribed` is true and the athlete states the plan.
+  - Yes: link the plan with `planned_sessions`; `swim_review` then shows `planned`. Ask what was different.
   - No: ask what was swum. The athlete lists the parts, one per line.
 - Show the watch `blocks`. The athlete corrects them.
 - If the set names parts inside a rep (speed levels such as V1/V2/V3, build, negative split) and the meaning is not given, ask what they mean. Never guess.

@@ -111,6 +111,24 @@ function repRuns(reps: Rep[]): Rep[][] {
   return runs;
 }
 
+/** Coach judgement: two repeats in a row that differ by more than 5 % from the last repeats start a new set, for example a warm-up before the main set. A slow fade stays one set. */
+const NEW_SET = 0.05;
+/** The sets of a swim in order: equal repeats in a row, split where the pace jumps. */
+export function setsInOrder(reps: Rep[], minReps = MIN_SET_REPS): RepSet[] {
+  const out: Rep[][] = [];
+  for (const run of repRuns(reps)) {
+    let cur: Rep[] = [];
+    run.forEach((r, i) => {
+      const base = median(cur.slice(-5).map((x) => x.pace100S)), off = (x: Rep | undefined) => (base === null || !x ? 0 : (x.pace100S - base) / base);
+      const a = off(r), b = i + 1 < run.length ? off(run[i + 1]) : a;
+      if (cur.length > 0 && Math.abs(a) > NEW_SET && Math.abs(b) > NEW_SET && Math.sign(a) === Math.sign(b)) { out.push(cur); cur = []; }
+      cur.push(r);
+    });
+    if (cur.length) out.push(cur);
+  }
+  return out.filter((g) => g.length >= minReps).map((g) => repSet(g[0]!.distanceM, g[0]!.stroke, g));
+}
+
 /** Coach judgement: the main set is the run of consecutive equal reps with the most distance; two reps are enough to name it. */
 const MAIN_MIN_REPS = 2;
 export function mainSet(reps: Rep[]): RepSet | null {

@@ -152,7 +152,9 @@ anything else.
 2. **Add the coach skills.** In Claude, open **Customize > Plugins** (or
    **Plugins** in the sidebar). Select **Add > Add marketplace**, type
    `yaronr/coach` and confirm. Then add the **coach** plugin. This adds
-   all the coach skills in one step, and they update by themselves.
+   all the coach skills in one step. If Claude shows **Sync
+   automatically** for the marketplace, turn it on to get new versions of
+   the skills.
 3. Start a new chat and say "Hi coach".
 
 ### Claude Code
@@ -298,9 +300,14 @@ coach tells you in the chat. The check asks GitHub for the newest release
 and sends none of your data. To turn it off, ask the coach to turn off the
 update check.
 
-- **Claude Desktop:** download the new `coach.mcpb` from the
-  [latest release](https://github.com/yaronr/coach/releases/latest) and
-  open it. The skills update by themselves.
+- **Claude Desktop:** update the server and the skills.
+  1. Download the new `coach.mcpb` from the
+     [latest release](https://github.com/yaronr/coach/releases/latest) and
+     open it.
+  2. Open **Customize > Plugins** and select **Check for updates** for the
+     `yaronr` marketplace. With **Sync automatically** on, you can skip
+     this step.
+  3. Start a new chat.
 - **Claude Code:** type `/plugin marketplace update yaronr`, then
   `/plugin update coach@yaronr`, then restart Claude Code.
 - **Other apps:** download the ZIP file again and replace the folder

@@ -5,11 +5,11 @@ description: Use when the athlete talks about an open-water swim, a long swim, c
 
 # Open water
 
-Load `coach-safety` BEFORE any advice on cold, long duration, open water alone or pain.
+Role: `open_water`. Load `coach-safety` BEFORE any advice on cold, long duration, open water alone or pain.
 
 ## Data
 - `swim_review` gives `swim.openWater` for an open-water swim. `split_m` changes the part length. The default is 500 m.
-- `open_water` gives the history: `swims`, `summary`, `byTemp`. Rows have `watch`, `counted` and `tempSource`. A swim with `counted` false is unconfirmed. It is not "not a swim".
+- `open_water` gives the history (`from` and `to` reach any year): `swims`, `summary`, `byTemp`. Rows have `watch`, `counted` and `tempSource`. A swim with `counted` false is unconfirmed. It is not "not a swim".
 - Quote the `...Text` fields. Never do arithmetic. Read `notes`: they mark guide-only numbers.
 
 ## How to read it

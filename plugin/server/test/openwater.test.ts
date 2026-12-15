@@ -260,7 +260,8 @@ test('open_water: empty root, default weeks and bad weeks rejected', async () =>
   const schema = INPUT_SCHEMAS.open_water!;
   expect(schema.safeParse({}).success).toBe(true);
   expect(schema.safeParse({ weeks: 104 }).success).toBe(true);
-  for (const bad of [0, 105, 1.5, '26']) expect(schema.safeParse({ weeks: bad }).success).toBe(false);
+  expect(schema.safeParse({ weeks: 400 }).success).toBe(true);
+  for (const bad of [0, 1.5, '26']) expect(schema.safeParse({ weeks: bad }).success).toBe(false);
 });
 
 test('open_water: a file with almost no strokes gives no temperature, and a short swim still has a stroke rate', async () => {

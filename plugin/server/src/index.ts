@@ -18,7 +18,8 @@ import { VERSION } from './version.js';
 import { startKeyPanel, type KeyCheck, type KeyPanel, openInBrowser } from './keypanel.js';
 import { garminProvider } from './providers/garmin.js';
 import { ProviderHttpError, type Provider } from './providers/provider.js';
-import { sync } from './sync.js';
+import { sync, wantFullHistory } from './sync.js';
+import { history, rangeOf, type HistoryInput } from './history.js';
 import { deleteAll, exportAll, rebuild } from './admin.js';
 import { profileSummary } from './profile.js';
 import { swimReview, fmtDuration, parseSendoff, parseMinSec, round } from './swimreview.js';
@@ -28,8 +29,11 @@ import { activities, ACTIVITY_NOTES } from './activities.js';
 import { activityDetail } from './activitydetail.js';
 import { openWaterHistory } from './openwater.js';
 import { coldExposure } from './cold.js';
+import { HEALTH_NOTE, healthReports, openFindings, recordReport, updateReport, type ReportInput, type ReportUpdate } from './health/health.js';
+import { recordInsight, teamNotes, type InsightInput } from './health/insights.js';
+import { ROLES, type Role } from './team.js';
 import { cssPace100 } from './metrics/css.js';
-import { addDays, localDay } from './metrics/time.js';
+import { addDays, daysBetween, localDay } from './metrics/time.js';
 import { zoneOf } from './profile.js';
 import { isHttps } from './pages/context.js';
 import { setupSteps } from './pages/dashboard.js';
@@ -41,7 +45,7 @@ import type { PageName } from './pages/engine.js';
 
 export const FIRST_RUN_NOTICE =
   'What you discuss with the coach and every published page passes through the company that runs your AI app (for example Anthropic, OpenAI or Google). ' +
-  'The server sends summaries, never raw samples.';
+  'The server sends summaries, never raw samples. A health report that you attach to the chat goes to that company too: cover your name and ID number before you attach it.';
 
 const withSendoffText = <G extends { sendoffs?: { reps: number; sendoffS: number }[] }>(g: G): G =>
   (g.sendoffs ? { ...g, sendoffs: g.sendoffs.map((o) => ({ ...o, sendoffSText: fmtDuration(o.sendoffS) })) } : g);
@@ -70,6 +74,7 @@ export function buildTools(root: string, deps: ToolDeps = {}): Record<string, To
   const makeProvider = deps.provider ?? ((key: string) => garminProvider(key, { tokenFile: `${keyFile}.token` }));
   let panel: KeyPanel | null = null;
   let livePages: LivePages | null = null;
+  let pendingReport: { id: number; code: string; expires: number; snapshot: string } | null = null;
   let pendingDelete: { code: string; expires: number; snapshot: string } | null = null;
   // One sync job for each server. It continues across Garmin's request limit without a new tool call.
   const job = makeSyncJob((onProgress) => {
@@ -139,6 +144,10 @@ export function buildTools(root: string, deps: ToolDeps = {}): Record<string, To
         // Not null when a newer release exists. Tell the athlete once, with the steps for their app.
         update,
         goals: records.goals().map(withSendoffText),
+        // Counts and the doctor's open findings. The values are in health_reports.
+        health: { reports: records.reports().filter((x) => x.status === 'confirmed').length, drafts: records.reports().filter((x) => x.status === 'draft').map((x) => ({ id: x.id, kind: x.kind, day: x.day })),
+          open_findings: openFindings(records) },
+        team_insights_open: records.insights().length,
         sync: job.progress(),
         first_run_notice: firstRun ? FIRST_RUN_NOTICE : null,
         pages: {
@@ -148,11 +157,17 @@ export function buildTools(root: string, deps: ToolDeps = {}): Record<string, To
         },
       };
     },
-    sync: async () => {
+    sync: async (args) => {
+      const { full_history } = args as { full_history?: boolean };
       const key = currentKey();
       if (key.state !== 'ok') {
         const r = await sync(root, null, new Date(), open());
         return key.state === 'open_permissions' ? { ...r, problem: 'key_permissions' } : r;
+      }
+      if (full_history) {
+        if (job.progress().running) throw new Error('A sync is running. Ask for the full history when the sync is done.');
+        const { a, r } = open();
+        wantFullHistory(a, localDay(new Date().toISOString(), null, zoneOf(r)));
       }
       // The job continues in this server after this answer. `status` and the live page show its progress.
       const { progress, last } = await job.start();
@@ -227,16 +242,18 @@ export function buildTools(root: string, deps: ToolDeps = {}): Record<string, To
       return physiology(a, r, new Date());
     },
     body_signals: async (args) => {
-      const { days } = args as { days?: number };
-      if (days !== undefined && !(Number.isInteger(days) && days >= 7 && days <= 90)) throw new Error('days must be a whole number between 7 and 90');
-      const { a, r } = open();
-      return bodySignals(a, r, new Date(), days);
+      const { days, ...x } = args as { days?: number; from?: string; to?: string };
+      if (days !== undefined && !(Number.isInteger(days) && days >= 7 && days <= 90)) throw new Error('days must be a whole number between 7 and 90. For older days give from and to');
+      const { a, r } = open(), now = new Date();
+      const range = x.from || x.to ? rangeOf(x, localDay(now.toISOString(), null, zoneOf(r)), 28) : undefined;
+      if (range && daysBetween(range.from, range.to) > 366) throw new Error('At most one year of days in one answer. For trends over years use history');
+      return bodySignals(a, r, now, days, range);
     },
     activities: async (args) => {
-      const { days, sport } = args as { days?: number; sport?: string };
-      if (days !== undefined && !(Number.isInteger(days) && days >= 7 && days <= 365)) throw new Error('days must be a whole number between 7 and 365');
-      const { a, r } = open();
-      return activities(a, r, new Date(), days ?? 28, sport);
+      const { days, sport, offset, ...x } = args as { days?: number; sport?: string; offset?: number; from?: string; to?: string };
+      if (days !== undefined && !(Number.isInteger(days) && days >= 7)) throw new Error('days must be a whole number of 7 or more');
+      const { a, r } = open(), now = new Date();
+      return activities(a, r, now, days ?? 28, sport, x.from || x.to ? rangeOf(x, localDay(now.toISOString(), null, zoneOf(r)), days ?? 28) : undefined, offset);
     },
     activity_detail: async (args) => {
       const { activity_id } = args as { activity_id: string };
@@ -244,9 +261,15 @@ export function buildTools(root: string, deps: ToolDeps = {}): Record<string, To
       return activityDetail(a, r, activity_id);
     },
     open_water: async (args) => {
-      const { weeks } = args as { weeks?: number };
+      const { weeks, offset, ...x } = args as { weeks?: number; offset?: number; from?: string; to?: string };
+      const { a, r } = open(), now = new Date();
+      return openWaterHistory(a, r, now, weeks ?? 26, x.from || x.to ? rangeOf(x, localDay(now.toISOString(), null, zoneOf(r)), 7 * (weeks ?? 26)) : undefined, offset);
+    },
+    history: async (args) => {
       const { a, r } = open();
-      return openWaterHistory(a, r, new Date(), weeks ?? 26);
+      const x = args as HistoryInput;
+      rangeOf({ from: x.from }, '9999-12-31', 1); rangeOf({ to: x.to }, '9999-12-31', 1);
+      return history(x, a, r, new Date());
     },
     cold_exposure: async (args) => {
       const { at_or_below_c } = args as { at_or_below_c?: number };
@@ -271,6 +294,38 @@ export function buildTools(root: string, deps: ToolDeps = {}): Record<string, To
       r.saveAccount({ activityId: activity_id, prescribed, plan: plan ?? '', done, felt: felt ?? '' });
       return { saved: true };
     },
+    record_health_report: async (args) => {
+      const { a, r } = open();
+      return recordReport(args as ReportInput, a, r, new Date());
+    },
+    update_health_report: async (args) => {
+      const { a, r } = open();
+      return updateReport(args as ReportUpdate, a, r, new Date());
+    },
+    health_reports: async (args) => {
+      const { a, r } = open();
+      return healthReports(args as { id?: number; marker?: string }, a, r);
+    },
+    remove_health_report: async (args) => {
+      const { id, confirm } = args as { id: number; confirm?: string };
+      const { r } = open();
+      const d = r.report(id);
+      if (!d) throw new Error(`No health report with id ${id}`);
+      const will_remove = { id, kind: d.kind, day: d.day, results: d.results.length, findings: d.findings.length,
+        insights: r.insights(true).filter((x) => x.reportIds.includes(id)).map((x) => ({ id: x.id, role: x.role, topic: x.topic })) };
+      const snapshot = JSON.stringify(will_remove);
+      if (!confirm || !pendingReport || pendingReport.snapshot !== snapshot || pendingReport.id !== id || pendingReport.code !== confirm || Date.now() > pendingReport.expires) {
+        pendingReport = { id, code: `REMOVE-${randomInt(1000, 10000)}`, expires: Date.now() + 5 * 60_000, snapshot };
+        return { removed: false, ...(confirm ? { problem: 'The code is wrong or too old, or the data changed. This is a new code.' } : {}),
+          will_remove,
+          code: pendingReport.code, expires_in_minutes: 5,
+          next: 'Show will_remove to the athlete. This cannot be undone. Call again with confirm set to the code ONLY after the athlete says yes.' };
+      }
+      pendingReport = null;
+      return r.deleteReport(id);
+    },
+    record_insight: async (args) => recordInsight(args as InsightInput, open().r, new Date()),
+    team_notes: async (args) => teamNotes(args as { role?: Role; include_closed?: boolean }, open().r),
     record_note: async (args) => {
       const { kind, day, text } = args as { kind: Note['kind']; day: string; text: string };
       return { note: open().r.addNote({ kind, day, text }) };
@@ -335,7 +390,8 @@ export function buildTools(root: string, deps: ToolDeps = {}): Record<string, To
       // The second call must bring that code within 5 minutes, after the athlete said yes.
       const counts = () => {
         const { a, r } = open();
-        return { folder: root, activities: a.activities({}).filter((x) => !x.deletedAt).length, wellness_days: a.wellness('0000-01-01', '9999-12-31').length, goals: r.goals().length };
+        return { folder: root, activities: a.activities({}).filter((x) => !x.deletedAt).length, wellness_days: a.wellness('0000-01-01', '9999-12-31').length, goals: r.goals().length,
+          health_reports: r.reports().length, team_insights: r.insights(true).length };
       };
       const now = counts();
       // The code is good only for the data that the athlete saw: a change after the preview needs a new preview.
@@ -376,7 +432,89 @@ export function buildTools(root: string, deps: ToolDeps = {}): Record<string, To
   };
 }
 
+const DAY = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const RESULT = {
+  label: z.string().min(1).max(80).describe('The label as printed on the report. When the report is not in English, give the English name'),
+  marker: z.string().optional().describe('Only when the label alone is not clear: the key of a known measurement, for example ferritin, max_hr, peak_mets'),
+  value: z.number().optional().describe('The number as printed. Never convert it. Give value or text, not both'),
+  text: z.string().max(300).optional().describe('A result in words, for example Negative'),
+  comparator: z.enum(['<', '>']).optional().describe('Only when the report prints it, for example <5'),
+  unit: z.string().max(30).optional().describe('The unit as printed'),
+  ref_low: z.number().optional().describe('Low end of the range printed on the report. Leave out when none is printed. Never from memory'),
+  ref_high: z.number().optional().describe('High end of the range printed on the report. Leave out when none is printed. Never from memory'),
+  flag: z.string().max(20).optional().describe('The mark printed next to the value, for example H or L'),
+};
+const STAGE = z.object({
+  phase: z.enum(['rest', 'exercise', 'recovery']),
+  at: z.string().optional().describe('Time from the start of this phase as m:ss, as printed. Recovery starts again at 0:00. When the report counts from the start of the test, leave at out for the recovery rows'),
+  at_s: z.number().int().min(0).max(10800).optional().describe('The same time, only when the report prints seconds'),
+  hr: z.number().optional(), sbp: z.number().optional().describe('Upper blood pressure'), dbp: z.number().optional().describe('Lower blood pressure'),
+  speed_kmh: z.number().optional(), speed_mph: z.number().optional().describe('Only when the report prints mph'), grade_pct: z.number().optional(), watts: z.number().optional(), mets: z.number().optional(),
+  lactate: z.number().optional().describe('mmol/L'), vo2: z.number().optional().describe('ml/kg/min'),
+});
+const REPORT_HEAD = {
+  place: z.string().max(80).optional().describe('The lab or clinic. No name of a person'),
+  mode: z.string().max(40).optional().describe('Exercise test: treadmill, bike, arm or swim'),
+  method: z.string().max(80).optional().describe('Exercise test: the protocol, for example Bruce or 25 W each 2 min. Write it in the same way each year'),
+  conditions: z.string().max(300).optional().describe('What can change the values, in the words of the athlete or the report: fasting, time of day, illness, medicine, why the test stopped, how the athlete recovered'),
+  conclusion: z.string().max(3000).optional().describe("The doctor's conclusion, word for word (translated when needed). No names and no ID number"),
+};
+const FINDING = z.object({
+  text: z.string().min(1).max(500).describe('One sentence of the report, word for word'),
+  area: z.enum(['heart', 'breathing', 'fainting', 'other']).describe('heart also covers EKG, blood pressure and chest pain. When you are not sure, choose heart'),
+});
+const ROLE = z.enum(ROLES);
+
 export const INPUT_SCHEMAS: Record<string, z.ZodObject<any>> = {
+  record_health_report: z.object({
+    kind: z.enum(['bloodwork', 'exercise_test', 'medical_exam', 'other']).describe('medical_exam: a sports medical exam with more than one part'),
+    day: DAY.describe('The day of the test, not the day of the print. YYYY-MM-DD'),
+    ...REPORT_HEAD,
+    results: z.array(z.object(RESULT)).max(200).optional().describe('One item for each printed value'),
+    stages: z.array(STAGE).max(120).optional().describe('The step table of an exercise test: one item for each row, in order. Leave out the ST levels'),
+    findings: z.array(FINDING).max(30).optional().describe('Every sentence of the report that is not normal, that asks for a follow-up or that you are not sure about, also when it is in conclusion too. Needed with a conclusion: give [] only when every sentence is normal'),
+  }),
+  update_health_report: z.object({
+    id: z.number().int(),
+    confirm: z.boolean().optional().describe('true only after the athlete compared every value with the report and said yes. Not in the same call as a correction'),
+    kind: z.enum(['bloodwork', 'exercise_test', 'medical_exam', 'other']).optional(),
+    day: DAY.optional(),
+    ...REPORT_HEAD,
+    results: z.array(z.object({ row: z.number().int().min(1).optional().describe('The row to replace. Leave out to add a result'), ...RESULT })).max(200).optional(),
+    remove_rows: z.array(z.number().int().min(1)).max(200).optional(),
+    stages: z.array(STAGE).max(120).optional().describe('Replaces the whole step table'),
+    markers: z.array(z.object({ row: z.number().int().min(1), marker: z.string() })).max(200).optional().describe('Links an unknown row to a known measurement. Does not change the value'),
+    add_findings: z.array(FINDING).max(30).optional(),
+    remove_findings: z.array(z.number().int()).max(30).optional().describe('Drafts only: a finding that was read wrongly'),
+    finding: z.object({
+      id: z.number().int(),
+      status: z.enum(['open', 'discussed', 'cleared']).describe('cleared: a doctor who knows this finding said that the athlete may train without limits. discussed: the athlete spoke with a doctor, with limits or with more tests to do'),
+      doctor_said: z.string().max(500).optional().describe("What the doctor told the athlete, in the athlete's words. Needed for discussed and cleared"),
+      day: DAY.optional().describe('Day of the talk with the doctor. Default: today'),
+    }).optional(),
+  }),
+  health_reports: z.object({
+    id: z.number().int().optional().describe('One report in full'),
+    marker: z.string().optional().describe('All values of one measurement over time, for example ferritin or max_hr'),
+  }),
+  remove_health_report: z.object({ id: z.number().int(), confirm: z.string().optional().describe('Leave out on the first call. On the second call: the code from the first answer, after the athlete said yes') }),
+  record_insight: z.object({
+    close: z.number().int().optional().describe('Only to close an insight: its id, with reason and no other field'),
+    reason: z.string().max(300).optional(),
+    role: ROLE.optional().describe('The professional who writes'),
+    kind: z.enum(['insight', 'advice', 'question_for_athlete', 'question_for_doctor']).optional().describe('Default: insight'),
+    topic: z.string().max(60).optional().describe('Short, for example iron or heart rate at the same step'),
+    text: z.string().max(600).optional().describe('What it means for this athlete and goal, in plain words'),
+    basis: z.string().max(400).optional().describe('The numbers behind it, quoted from a tool, with their days'),
+    confidence: z.enum(['measured', 'likely', 'guess']).optional(),
+    report_ids: z.array(z.number().int()).max(20).optional().describe('The confirmed health reports behind it'),
+    for_roles: z.array(ROLE).max(8).optional().describe('The professionals who must use it'),
+    replaces: z.array(z.number().int()).max(20).optional().describe('Older insights that this one replaces'),
+  }),
+  team_notes: z.object({
+    role: ROLE.optional().describe('Only what this professional wrote or must read. Default: all'),
+    include_closed: z.boolean().optional(),
+  }),
   record_note: z.object({
     kind: z.enum(['profile', 'health', 'life', 'correction']),
     day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe('YYYY-MM-DD'),
@@ -408,17 +546,33 @@ export const INPUT_SCHEMAS: Record<string, z.ZodObject<any>> = {
   }),
   body_signals: z.object({
     days: z.number().int().min(7).max(90).optional().describe('How many days back to list. Default: 28'),
+    from: DAY.optional().describe('First day of an older range, at most one year long. The signals still describe today'),
+    to: DAY.optional().describe('Last day of the range. Default: today'),
   }),
   activities: z.object({
-    days: z.number().int().min(7).max(365).optional().describe('How many days back to list. Default: 28'),
+    days: z.number().int().min(7).optional().describe('How many days back to list. Default: 28. No maximum'),
+    from: DAY.optional().describe('First day of a range, as old as the athlete wants. Use it in place of days'),
+    to: DAY.optional().describe('Last day of the range. Default: today'),
+    offset: z.number().int().min(0).optional().describe('next_offset of the last answer, for the next 200 rows'),
     sport: z.string().optional().describe('Only one sport or type, for example swim_pool, strength, pilates, walk. Default: all'),
   }),
   activity_detail: z.object({
     activity_id: z.string().describe('The id of the activity, from activities. For a swim use swim_review'),
   }),
   open_water: z.object({
-    weeks: z.number().int().min(1).max(104).optional().describe('How many weeks back to list open-water swims. Default: 26'),
+    weeks: z.number().int().min(1).optional().describe('How many weeks back to list open-water swims. Default: 26. No maximum'),
+    from: DAY.optional().describe('First day of a range, as old as the athlete wants. Use it in place of weeks'),
+    to: DAY.optional().describe('Last day of the range. Default: today'),
+    offset: z.number().int().min(0).optional().describe('next_offset of the last answer, for the next 120 swims'),
   }),
+  history: z.object({
+    from: DAY.optional().describe('First day. Default: the first stored day'),
+    to: DAY.optional().describe('Last day. Default: today'),
+    by: z.enum(['month', 'quarter', 'year']).optional().describe('Default: month up to 18 months, quarter up to 3 years, else year'),
+    stroke: z.string().optional().describe('Pool stroke to compare, for example freestyle. Default: the most used one'),
+    pool_length_m: z.number().optional().describe('Pool length to compare. Default: the most used one'),
+  }),
+  sync: z.object({ full_history: z.boolean().optional().describe('true also asks Garmin for the sleep, HRV and resting heart rate of the old years. Only when the athlete agrees: it can run for an hour or more in the background') }),
   cold_exposure: z.object({
     at_or_below_c: z.number().min(0).max(30).optional().describe('A temperature that the athlete gives. The answer then counts the swims at or below it. The value is saved for the dashboard'),
   }),
@@ -456,7 +610,7 @@ export const SAFETY_NOTE = 'Safety: not medical advice. Hypothermia signs, chest
 
 /** Tool descriptions. Every tool has one, so clients without the coach skills can use the tools. */
 export const TOOL_DESCRIPTIONS: Record<string, string> = {
-  status: 'Start here after sync. The setup list (Garmin connected, history loaded, profile confirmed, goal set), counts, goals, sync progress, a sync problem, the page addresses and the coach version. Show first_run_notice to the athlete when it is not null. When update is not null, tell the athlete once that a new version exists, with the steps for their app.',
+  status: 'Start here after sync. The setup list (Garmin connected, history loaded, profile confirmed, goal set), counts, goals, sync progress, a sync problem, health report drafts and the doctor\'s open findings, the page addresses and the coach version. Show first_run_notice to the athlete when it is not null. When update is not null, tell the athlete once that a new version exists, with the steps for their app.',
   sync: 'Get new activities and body signals from Garmin. Call first when the athlete talks about training. A long sync continues in the background: then call status, not sync again.',
   open_pages: 'Open a live local page (dashboard, profile or review) in the browser of this computer. The page shows the newest data and reloads by itself.',
   connect_garmin: 'Open a local page where the athlete pastes the Garmin key. Never ask for the key in chat. After the athlete saves it, call status.',
@@ -465,15 +619,22 @@ export const TOOL_DESCRIPTIONS: Record<string, string> = {
   profile_summary: 'The athlete profile from the data: sports, volume, stroke rate and strokes per length, normal ranges of resting heart rate, HRV and sleep, history, notes, and a flag when the data is old. Use it to onboard and before a plan.',
   swim_review: `Review one swim like a coach: sets, reps, splits, pace, stroke rate, heart rate. Default: the newest swim. ${SAFETY_NOTE}`,
   record_css_test: 'Save a CSS test (critical swim speed) from a 400 m and a 200 m time trial. physiology then reports the CSS pace and compares goal paces with it.',
-  physiology: `Pool swim fitness: CSS from a recorded test (null without one; then use record_css_test), goal pace against CSS, and an 8-week trend of pace, strokes per length, stroke rate and SWOLF. Pool swims only. For HRV, sleep and resting heart rate use body_signals. ${SAFETY_NOTE}`,
+  physiology: `Pool swim fitness: CSS from a recorded test (null without one; then use record_css_test), goal pace against CSS, and an 8-week trend of pace, strokes per length, stroke rate and SWOLF. Pool swims only. For months and years use history. For HRV, sleep and resting heart rate use body_signals. ${SAFETY_NOTE}`,
   body_signals: `Daily body signals for the last days: sleep, HRV, resting heart rate, stress, body battery. Use them for load and recovery. ${SAFETY_NOTE}`,
-  activities: `List the activities of the last days, all sports, with the time per week and per type. ${ACTIVITY_NOTES.detail}`,
+  activities: `List the activities of the last days or of any range, all sports, with the time per week and per type. ${ACTIVITY_NOTES.detail}`,
   activity_detail: 'One session in detail: sets, exercises and muscles for strength, laps and running form for a run, laps for a ride, heart rate zones and training effect. For a swim, use swim_review.',
-  open_water: `Open-water swims of the last weeks: distance, time, moving pace, stroke rate, stops, water temperature with its source, totals and temperature bands. A swim with almost no strokes is unconfirmed and not in the totals: ask the athlete, then use record_swim_facts. ${SAFETY_NOTE}`,
+  history: 'Trends over the whole stored history, back to the first year, for each month, quarter or year: pool swims (distance, time, pace, strokes per length, stroke rate, SWOLF and their change), open-water swims, other sports, resting heart rate, HRV and sleep. Use it for every question about progress over months or years.',
+  open_water: `Open-water swims of the last weeks or of any range: distance, time, moving pace, stroke rate, stops, water temperature with its source, totals and temperature bands. A swim with almost no strokes is unconfirmed and not in the totals: ask the athlete, then use record_swim_facts. ${SAFETY_NOTE}`,
   cold_exposure: `Cold-water history: swims by water temperature and the count at or below a temperature that the athlete gives. It never says what is safe. ${SAFETY_NOTE}`,
   record_swim_facts: 'Save facts about one open-water swim that the watch cannot know: whether the watch was worn, and the water temperature with its source (null deletes the temperature). Open-water swims only.',
   record_swim_account: "Save the athlete's own account of one swim: the plan, what they did, how it felt. Use their words; no scores.",
-  record_note: 'Save a short note with a day: profile, health (for example an injury), life (for example travel) or a correction of the data.',
+  record_health_report: `Save a health report that the athlete gives: a blood test, an exercise test (ergometry, stress test) or a sports medical exam. Read the attached document yourself and give the values as printed, with their units and printed ranges. Leave out names, ID numbers and birth dates. It is saved as a draft: show the values to the athlete, then use update_health_report. ${HEALTH_NOTE}`,
+  update_health_report: `Correct a health report, confirm a draft after the athlete checked every value, or save what a doctor said about a finding. ${HEALTH_NOTE}`,
+  health_reports: `The health reports: the list, the newest value of each measurement with its printed range and its change, and the doctor's open findings. With id: one report in full, with the training before a blood test and the same steps of the previous exercise test. With marker: one measurement over time. ${HEALTH_NOTE}`,
+  remove_health_report: 'Delete one health report and the team insights that rest on it. Two calls: the first shows what goes and gives a one-time code; call again with that code only after the athlete says yes.',
+  record_insight: `Save what one professional of the coach team concluded, advises or asks, so that the others can use it: role, topic, text, the numbers behind it and how sure it is. With close: end an old insight. ${HEALTH_NOTE}`,
+  team_notes: `The coach team and its open insights, advice and questions. Read it before a plan, a review or advice. ${HEALTH_NOTE}`,
+  record_note: 'Save a short note with a day: profile, health (for example an injury), life (for example travel) or a correction of the data. Health notes show on the profile page, which the athlete may publish: never put a lab value, a test result or a doctor\'s finding here; use record_health_report and update_health_report.',
   set_goal: 'Add or change a goal: a short title, an event day, details in the athlete\'s words, and send-off times for a rep goal.',
   remove_goal: 'Delete one goal by id, after the athlete asks for it.',
   confirm_profile: 'Mark the profile as confirmed, after the athlete checked the profile summary.',
@@ -489,8 +650,10 @@ export const TOOL_DESCRIPTIONS: Record<string, string> = {
 
 /** Tools whose answers carry the safety text as a field, not only in the description. */
 const SAFETY_IN_ANSWER = new Set(['swim_review', 'open_water', 'cold_exposure', 'physiology', 'body_signals']);
+const HEALTH_IN_ANSWER = new Set(['record_health_report', 'update_health_report', 'health_reports', 'record_insight', 'team_notes']);
 /** Adds the safety text to the answer of a tool that feeds advice on cold, open water, load or health. */
 export function withSafety(name: string, answer: object): object {
+  if (HEALTH_IN_ANSWER.has(name)) return { ...answer, safety: `${SAFETY_NOTE} ${HEALTH_NOTE}` };
   return SAFETY_IN_ANSWER.has(name) && answer && !Array.isArray(answer) ? { ...answer, safety: SAFETY_NOTE } : answer;
 }
 
@@ -499,6 +662,9 @@ const TOOL_ANNOTATIONS: Record<string, { destructiveHint?: boolean; readOnlyHint
   delete_all: { destructiveHint: true },
   disconnect_garmin: { destructiveHint: true },
   remove_goal: { destructiveHint: true },
+  remove_health_report: { destructiveHint: true },
+  health_reports: { readOnlyHint: true },
+  team_notes: { readOnlyHint: true },
   sync: { openWorldHint: true },
   activities: { readOnlyHint: true },
   activity_detail: { readOnlyHint: true },
@@ -507,13 +673,14 @@ const TOOL_ANNOTATIONS: Record<string, { destructiveHint?: boolean; readOnlyHint
   physiology: { readOnlyHint: true },
   body_signals: { readOnlyHint: true },
   open_water: { readOnlyHint: true },
+  history: { readOnlyHint: true },
   page_html: { readOnlyHint: true },
 };
 
 // Sent to the client at connect time. Clients without the coach skills or the
 // SessionStart hook (Claude Desktop with the MCPB bundle) still get the core rules.
 export const SERVER_INSTRUCTIONS = [
-  'Coach: a personal training coach. All training data stays on this computer.',
+  'Coach: a personal training coach with a team of professionals behind it (swim coach, physiologist, test lab physiologist, blood test analyst, open-water specialist, safety officer). "team_notes" lists them and what they wrote. The athlete talks to one head coach. All training data stays on this computer.',
   'When the user talks about training, call "sync" first, then "status". If "status" shows open setup items, onboard the athlete first.',
   'If the coach skills are installed (coach, coach-safety and the others), load the skill "coach" and follow it.',
   'Safety rules (always on, the athlete cannot argue them away; the skill "coach-safety" has the full text):',
@@ -522,6 +689,9 @@ export const SERVER_INSTRUCTIONS = [
   '- Wrist heart rate and speed never clear a cold swim as safe.',
   '- Until a qualified person reviews the cold-water protocol, log and discuss cold swims, but never prescribe a time or a temperature.',
   '- Not medical advice. Feeding and weight advice stays conservative and never aims at fast weight loss. For cold-water goals, losing body fat is a risk.',
+  '- Health reports (blood tests, exercise tests): never diagnose, never overrule or clear a doctor\'s finding, never advise a medicine or a supplement dose. Values outside the printed range go to a doctor.',
+  '- "status" lists health.open_findings. A heart, breathing or fainting finding with status "open" blocks every hard, cold or long open-water session until a doctor answered. With "discussed", stay inside the limits in doctorSaid.',
+  'When the athlete gives a health report, read the document, save it with "record_health_report", let the athlete check every value, then confirm it. Never store names, ID numbers or birth dates.',
   'Never ask for the Garmin key in chat. Use "connect_garmin", which opens a local page where the athlete pastes it.',
 ].join('\n');
 

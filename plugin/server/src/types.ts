@@ -25,4 +25,24 @@ export type TempSource = 'thermometer' | 'official' | 'reported';
 /** What the athlete says about one open-water swim: was the watch on the wrist, and the water temperature. */
 export interface SwimFact { activityId: string; watchWorn: boolean | null; waterTempC: number | null; tempSource: TempSource | null; createdAt: string }
 
+/** One line of a health report, as printed. */
+export interface HealthResult { label: string; key: string; value: number | null; text: string | null; comparator: '<' | '>' | null;
+  unit: string | null; refLow: number | null; refHigh: number | null; flag: string | null }
+/** One row of the step table of an exercise test. atS counts from the start of the phase. */
+export interface HealthStage { phase: 'rest' | 'exercise' | 'recovery'; atS: number | null; hr: number | null; sbp: number | null; dbp: number | null;
+  speedKmh: number | null; gradePct: number | null; watts: number | null; mets: number | null; lactate: number | null; vo2: number | null }
+/** A sentence of the doctor in the report. The status changes only on what a doctor told the athlete. */
+export interface HealthFinding { id: number; text: string; area: 'heart' | 'breathing' | 'fainting' | 'other'; status: 'open' | 'discussed' | 'cleared'; doctorSaid: string | null; statusDay: string | null }
+export type ReportKind = 'bloodwork' | 'exercise_test' | 'medical_exam' | 'other';
+export interface HealthReportData { kind: ReportKind; day: string; place: string | null; mode: string | null; method: string | null; conditions: string | null;
+  conclusion: string | null; results: HealthResult[]; stages: HealthStage[]; findings: HealthFinding[];
+  /** True after the first yes of the athlete, also when a correction makes the report a draft again. */
+  everConfirmed?: boolean }
+/** A draft is not checked by the athlete yet: it is in no trend and no insight. */
+export interface HealthReport extends HealthReportData { id: number; status: 'draft' | 'confirmed'; createdAt: string }
+
+/** What one professional of the team wrote for the others. */
+export interface Insight { id: number; role: string; kind: 'insight' | 'advice' | 'question_for_athlete' | 'question_for_doctor'; day: string; topic: string; text: string;
+  basis: string; confidence: 'measured' | 'likely' | 'guess'; reportIds: number[]; forRoles: string[]; closedAt: string | null; closedReason: string | null; createdAt: string }
+
 export const CALC_VERSION = 1;

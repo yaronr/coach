@@ -23,7 +23,7 @@ const MAX_OW_SPLITS = 60;
 const MAX_OW_STOPS = 30;
 const DURATION_KEYS = new Set(['timerS', 'swimS', 'restS', 'timeS', 'restAfterS', 'cycleS', 'projectedS', 'sendoffS', 'repTimeS', 't400S', 't200S',
   'stopS', 'totalS', 'totalS365', 'longestS', 'medianGapS', 'movingS', 'atS', 'durationS', 'elapsedS', 'workS', 'avgRestS', 'paceSPerKm']);
-const SIGNED_KEYS = new Set(['fade100S', 'marginS', 'vsCssS']);
+const SIGNED_KEYS = new Set(['fade100S', 'marginS', 'vsCssS', 'paceChangeS']);
 const NOISY = new Set(['drill', 'unknown', 'mixed']);
 
 export const NOTES = {

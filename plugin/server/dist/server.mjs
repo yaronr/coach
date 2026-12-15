@@ -4650,7 +4650,7 @@ function foldIntersection(json) {
   for (const key2 of FOLDABLE_KEYS)
     if (key2 in json)
       return;
-  const unions = allOf.filter((m) => UNION_KEYS.some((k) => Array.isArray(m[k])));
+  const unions = allOf.filter((m2) => UNION_KEYS.some((k) => Array.isArray(m2[k])));
   let folded = null;
   if (!unions.length) {
     folded = foldObjects(allOf);
@@ -4659,7 +4659,7 @@ function foldIntersection(json) {
     const keyword = UNION_KEYS.find((k) => Array.isArray(union2[k]));
     if (Object.keys(union2).length !== 1)
       return;
-    const rest = allOf.filter((m) => m !== union2);
+    const rest = allOf.filter((m2) => m2 !== union2);
     const branches = union2[keyword].map((branch) => foldObjects([...rest, branch]));
     if (branches.some((b) => !b))
       return;
@@ -4918,7 +4918,7 @@ var addPattern = (agg, pattern) => {
   agg.patterns.add(pattern);
 };
 var intersectMime = (agg, mime) => {
-  agg.mime = agg.mime ? agg.mime.filter((m) => mime.includes(m)) : [...mime];
+  agg.mime = agg.mime ? agg.mime.filter((m2) => mime.includes(m2)) : [...mime];
 };
 var setFormat = (agg, format) => {
   agg.format = format;
@@ -5068,7 +5068,7 @@ var numberProcessor = (schema, ctx, _json, params) => {
     if (first2 !== void 0)
       json.multipleOf = first2;
     if (rest.length)
-      json.allOf = [...json.allOf ?? [], ...rest.map((m) => ({ multipleOf: m }))];
+      json.allOf = [...json.allOf ?? [], ...rest.map((m2) => ({ multipleOf: m2 }))];
   }
 };
 var booleanProcessor = (_schema, _ctx, json, _params) => {
@@ -5186,7 +5186,7 @@ var fileProcessor = (schema, _ctx, json, _params) => {
   else if (mime.length === 1)
     _json.contentMediaType = mime[0];
   else
-    _json.anyOf = mime.map((m) => ({ contentMediaType: m }));
+    _json.anyOf = mime.map((m2) => ({ contentMediaType: m2 }));
 };
 var successProcessor = (_schema, _ctx, json, _params) => {
   json.type = "boolean";
@@ -11521,7 +11521,7 @@ function isProvablyObjectShapedRoot(schema, root = schema) {
     "allOf"
   ]) {
     const members2 = schema[key2];
-    if (Array.isArray(members2) && members2.length > 0) return members2.every((m) => m !== null && typeof m === "object" && (m.type === "object" || isProvablyObjectShapedRoot(m, "$id" in m ? {} : root)));
+    if (Array.isArray(members2) && members2.length > 0) return members2.every((m2) => m2 !== null && typeof m2 === "object" && (m2.type === "object" || isProvablyObjectShapedRoot(m2, "$id" in m2 ? {} : root)));
   }
   return false;
 }
@@ -14556,12 +14556,12 @@ var require_applicability = /* @__PURE__ */ __commonJSMin(((exports) => {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.shouldUseRule = exports.shouldUseGroup = exports.schemaHasRulesForType = void 0;
   function schemaHasRulesForType({ schema, self: self2 }, type) {
-    const group = self2.RULES.types[type];
-    return group && group !== true && shouldUseGroup(schema, group);
+    const group2 = self2.RULES.types[type];
+    return group2 && group2 !== true && shouldUseGroup(schema, group2);
   }
   exports.schemaHasRulesForType = schemaHasRulesForType;
-  function shouldUseGroup(schema, group) {
-    return group.rules.some((rule) => shouldUseRule(schema, rule));
+  function shouldUseGroup(schema, group2) {
+    return group2.rules.some((rule) => shouldUseRule(schema, rule));
   }
   exports.shouldUseGroup = shouldUseGroup;
   function shouldUseRule(schema, rule) {
@@ -15432,28 +15432,28 @@ var require_validate = /* @__PURE__ */ __commonJSMin(((exports) => {
     }
     if (!opts.jtd) checkStrictTypes(it, types);
     gen.block(() => {
-      for (const group of RULES.rules) groupKeywords(group);
+      for (const group2 of RULES.rules) groupKeywords(group2);
       groupKeywords(RULES.post);
     });
-    function groupKeywords(group) {
-      if (!(0, applicability_1.shouldUseGroup)(schema, group)) return;
-      if (group.type) {
-        gen.if((0, dataType_2.checkDataType)(group.type, data, opts.strictNumbers));
-        iterateKeywords(it, group);
-        if (types.length === 1 && types[0] === group.type && typeErrors) {
+    function groupKeywords(group2) {
+      if (!(0, applicability_1.shouldUseGroup)(schema, group2)) return;
+      if (group2.type) {
+        gen.if((0, dataType_2.checkDataType)(group2.type, data, opts.strictNumbers));
+        iterateKeywords(it, group2);
+        if (types.length === 1 && types[0] === group2.type && typeErrors) {
           gen.else();
           (0, dataType_2.reportTypeError)(it);
         }
         gen.endIf();
-      } else iterateKeywords(it, group);
+      } else iterateKeywords(it, group2);
       if (!allErrors) gen.if((0, codegen_1._)`${names_1.default.errors} === ${errsCount || 0}`);
     }
   }
-  function iterateKeywords(it, group) {
+  function iterateKeywords(it, group2) {
     const { gen, schema, opts: { useDefaults } } = it;
-    if (useDefaults) (0, defaults_1.assignDefaults)(it, group.type);
+    if (useDefaults) (0, defaults_1.assignDefaults)(it, group2.type);
     gen.block(() => {
-      for (const rule of group.rules) if ((0, applicability_1.shouldUseRule)(schema, rule)) keywordCode(it, rule.keyword, rule.definition, group.type);
+      for (const rule of group2.rules) if ((0, applicability_1.shouldUseRule)(schema, rule)) keywordCode(it, rule.keyword, rule.definition, group2.type);
     });
   }
   function checkStrictTypes(it, types) {
@@ -17261,9 +17261,9 @@ var require_core$3 = /* @__PURE__ */ __commonJSMin(((exports) => {
       const { RULES } = this;
       delete RULES.keywords[keyword];
       delete RULES.all[keyword];
-      for (const group of RULES.rules) {
-        const i = group.rules.findIndex((rule) => rule.keyword === keyword);
-        if (i >= 0) group.rules.splice(i, 1);
+      for (const group2 of RULES.rules) {
+        const i = group2.rules.findIndex((rule) => rule.keyword === keyword);
+        if (i >= 0) group2.rules.splice(i, 1);
       }
       return this;
     }
@@ -22746,8 +22746,8 @@ var isNumeric = (obj) => {
   if (typeof obj === "bigint") {
     return true;
   }
-  const num4 = parseFloat(obj);
-  return !isNaN(num4) && isFinite(num4);
+  const num5 = parseFloat(obj);
+  return !isNaN(num5) && isFinite(num5);
 };
 var isNotNumberStringDateOrBoolean = (obj) => {
   return !isNumberStringDateOrBoolean(obj);
@@ -57114,8 +57114,8 @@ var Stream = class _Stream {
   reset() {
     this.seek(0);
   }
-  seek(position2) {
-    this.#position = position2;
+  seek(position3) {
+    this.#position = position3;
   }
   slice(begin, end) {
     return this.#arrayBuffer.slice(begin, end);
@@ -57411,14 +57411,14 @@ var Decoder = class _Decoder {
     }
   }
   #decodeNextFile() {
-    const position2 = this.#stream.position;
+    const position3 = this.#stream.position;
     if (this.#decodeMode === DecodeMode.NORMAL && !this.isFIT()) {
       this.#throwError("input is not a FIT file");
     }
     this.#stream.crcCalculator = new crc_calculator_default();
     const { headerSize, dataSize, profileVersion } = _Decoder.#readFileHeader(this.#stream, { decodeMode: this.#decodeMode });
     this.#profileVersion ??= profileVersion;
-    while (this.#stream.position < position2 + headerSize + dataSize) {
+    while (this.#stream.position < position3 + headerSize + dataSize) {
       this.#decodeNextRecord();
     }
     const calculatedCrc = this.#stream.crcCalculator.crc;
@@ -57834,7 +57834,7 @@ var Decoder = class _Decoder {
     return subField != null ? subField : {};
   }
   static #readFileHeader(stream, { resetPosition = false, decodeMode = DecodeMode.NORMAL }) {
-    const position2 = stream.position;
+    const position3 = stream.position;
     if (decodeMode !== DecodeMode.NORMAL) {
       if (decodeMode === DecodeMode.SKIP_HEADER) {
         stream.seek(HEADER_WITH_CRC_SIZE);
@@ -57858,7 +57858,7 @@ var Decoder = class _Decoder {
       fileHeader.headerCRC = stream.readUInt16();
     }
     if (resetPosition) {
-      stream.seek(position2);
+      stream.seek(position3);
     }
     return fileHeader;
   }
@@ -57904,35 +57904,35 @@ var num = (v) => typeof v === "number" && Number.isFinite(v) ? v : null;
 function decodeFit(buf, zone) {
   const stream = stream_default.fromBuffer(buf);
   if (!decoder_default.isFIT(stream)) return { kind: "skipped", reason: "not_fit" };
-  const { messages: m } = new decoder_default(stream).read();
-  const type = m.fileIdMesgs?.[0]?.type;
-  if (type === "activity") return decodeActivity(m, zone);
-  if (type === "monitoringB" || type === 49 || type === 68) return decodeWellness(m, zone);
+  const { messages: m2 } = new decoder_default(stream).read();
+  const type = m2.fileIdMesgs?.[0]?.type;
+  if (type === "activity") return decodeActivity(m2, zone);
+  if (type === "monitoringB" || type === 49 || type === 68) return decodeWellness(m2, zone);
   return { kind: "skipped", reason: "other_file_type" };
 }
-function decodeActivity(m, zone) {
-  const s = m.sessionMesgs?.[0];
+function decodeActivity(m2, zone) {
+  const s = m2.sessionMesgs?.[0];
   if (!s) return { kind: "skipped", reason: "no_session" };
   const start = s.startTime ?? s.timestamp;
   const startUtc = new Date(Math.floor(start.getTime() / 1e3) * 1e3).toISOString().replace(".000Z", "Z");
-  const creator = (m.deviceInfoMesgs ?? []).find((d) => d.deviceIndex === "creator");
+  const creator = (m2.deviceInfoMesgs ?? []).find((d) => d.deviceIndex === "creator");
   const deviceKey = creator ? `${creator.manufacturer}:${creator.serialNumber}` : "unknown";
   const sport = sportOf(s.sport, s.subSport);
   const id = createHash("sha256").update(`${startUtc}|${deviceKey}|${sport}`).digest("hex").slice(0, 16);
-  const act = m.activityMesgs?.[0];
+  const act = m2.activityMesgs?.[0];
   let utcOffsetMin = null;
   if (act && typeof act.localTimestamp === "number" && act.timestamp instanceof Date) {
     const sec = act.localTimestamp + FIT_EPOCH_OFFSET_S - act.timestamp.getTime() / 1e3;
     utcOffsetMin = Math.round(sec / 60 / 15) * 15;
   }
-  const records = m.recordMesgs ?? [];
+  const records = m2.recordMesgs ?? [];
   const hrCoverage = records.length ? records.filter((r) => typeof r.heartRate === "number").length / records.length : 0;
-  const tiz = (m.timeInZoneMesgs ?? []).find((t) => t.referenceMesg === "session");
+  const tiz = (m2.timeInZoneMesgs ?? []).find((t) => t.referenceMesg === "session");
   let load = null;
   if (tiz && Array.isArray(tiz.timeInHrZone) && hrCoverage >= 0.8) {
-    load = Math.round(tiz.timeInHrZone.reduce((sum3, sec, k) => sum3 + sec / 60 * (ZONE_WEIGHTS[k] ?? 0), 0));
+    load = Math.round(tiz.timeInHrZone.reduce((sum4, sec, k) => sum4 + sec / 60 * (ZONE_WEIGHTS[k] ?? 0), 0));
   }
-  const lengths = (m.lengthMesgs ?? []).map((l, idx) => ({
+  const lengths = (m2.lengthMesgs ?? []).map((l, idx) => ({
     activityId: id,
     idx,
     timerS: num(l.totalTimerTime) ?? 0,
@@ -57964,8 +57964,8 @@ function decodeActivity(m, zone) {
     lengths
   };
 }
-function decodeWellness(m, zone) {
-  const act = m.activityMesgs?.[0];
+function decodeWellness(m2, zone) {
+  const act = m2.activityMesgs?.[0];
   let offsetS = null;
   if (act && typeof act.localTimestamp === "number" && act.timestamp instanceof Date) {
     offsetS = act.localTimestamp + FIT_EPOCH_OFFSET_S - act.timestamp.getTime() / 1e3;
@@ -57977,12 +57977,12 @@ function decodeWellness(m, zone) {
     if (!d) days.set(day2, d = { day: day2, restingHr: null, hrvMs: null, sleepH: null, bodyBattery: null, steps: null, intensityMin: null, stressAvg: null });
     return d;
   };
-  for (const r of m.monitoringHrDataMesgs ?? []) {
+  for (const r of m2.monitoringHrDataMesgs ?? []) {
     if (typeof r.restingHeartRate === "number" && r.timestamp instanceof Date) get(dayOf(r.timestamp)).restingHr = r.restingHeartRate;
   }
-  const h = m.hrvStatusSummaryMesgs?.[0];
+  const h = m2.hrvStatusSummaryMesgs?.[0];
   if (h && typeof h.lastNightAverage === "number" && h.timestamp instanceof Date) get(dayOf(h.timestamp)).hrvMs = h.lastNightAverage;
-  const lv = m.sleepLevelMesgs ?? [];
+  const lv = m2.sleepLevelMesgs ?? [];
   let secs = 0;
   let lastEnd = null;
   for (let i = 0; i + 1 < lv.length; i++) {
@@ -58279,18 +58279,56 @@ CREATE TABLE IF NOT EXISTS session_account (activity_id TEXT PRIMARY KEY, prescr
 CREATE TABLE IF NOT EXISTS css_test (id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL, t400_s INTEGER NOT NULL,
   t200_s INTEGER NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS swim_fact (activity_id TEXT PRIMARY KEY, watch_worn INTEGER, water_temp_c REAL, temp_source TEXT, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS health_report (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, day TEXT NOT NULL, status TEXT NOT NULL,
+  data TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS insight (id INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT NOT NULL, kind TEXT NOT NULL, day TEXT NOT NULL, topic TEXT NOT NULL,
+  text TEXT NOT NULL, basis TEXT NOT NULL, confidence TEXT NOT NULL, report_ids TEXT NOT NULL, for_roles TEXT NOT NULL,
+  closed_at TEXT, closed_reason TEXT, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS page_address (page TEXT PRIMARY KEY, slug TEXT NOT NULL, url TEXT NOT NULL);
 `;
 function openRecords(file) {
   ensureDir(dirname3(file));
   const db = new DatabaseSync2(file);
+  db.exec("PRAGMA secure_delete = ON");
   db.exec(SCHEMA2);
   if (!db.prepare("PRAGMA table_info(session_account)").all().some((c) => c.name === "felt")) db.exec("ALTER TABLE session_account ADD COLUMN felt TEXT NOT NULL DEFAULT ''");
   if (!db.prepare("PRAGMA table_info(goal)").all().some((c) => c.name === "sendoffs")) db.exec("ALTER TABLE goal ADD COLUMN sendoffs TEXT NOT NULL DEFAULT '[]'");
   privateFile(file);
   const toNote = (r) => ({ id: Number(r.id), kind: r.kind, day: r.day, text: r.text, createdAt: r.created_at });
   const toGoal = (r) => ({ id: Number(r.id), title: r.title, day: r.day ?? null, details: r.details, sendoffs: JSON.parse(r.sendoffs ?? "[]"), createdAt: r.created_at });
+  const toReport = (r) => ({ ...JSON.parse(r.data), id: Number(r.id), status: r.status, createdAt: r.created_at });
+  const reportOf = (id) => {
+    const r = db.prepare("SELECT * FROM health_report WHERE id = ?").get(id);
+    return r ? toReport(r) : null;
+  };
+  const toInsight = (r) => ({
+    id: Number(r.id),
+    role: r.role,
+    kind: r.kind,
+    day: r.day,
+    topic: r.topic,
+    text: r.text,
+    basis: r.basis,
+    confidence: r.confidence,
+    reportIds: JSON.parse(r.report_ids),
+    forRoles: JSON.parse(r.for_roles),
+    closedAt: r.closed_at ?? null,
+    closedReason: r.closed_reason ?? null,
+    createdAt: r.created_at
+  });
+  const insightOf = (id) => toInsight(db.prepare("SELECT * FROM insight WHERE id = ?").get(id));
+  const tx = (f) => {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const x = f();
+      db.exec("COMMIT");
+      return x;
+    } catch (e) {
+      db.exec("ROLLBACK");
+      throw e;
+    }
+  };
   const toFact = (r) => ({
     activityId: r.activity_id,
     watchWorn: r.watch_worn === null ? null : r.watch_worn === 1,
@@ -58359,6 +58397,35 @@ function openRecords(file) {
     swimFacts() {
       return new Map(db.prepare("SELECT * FROM swim_fact").all().map((r) => [r.activity_id, toFact(r)]));
     },
+    addReport(d) {
+      const res = db.prepare("INSERT INTO health_report (kind, day, status, data, created_at) VALUES (?,?,'draft',?,?)").run(d.kind, d.day, JSON.stringify(d), (/* @__PURE__ */ new Date()).toISOString());
+      return reportOf(Number(res.lastInsertRowid));
+    },
+    saveReport(id, d, status) {
+      const res = db.prepare("UPDATE health_report SET kind = ?, day = ?, status = ?, data = ? WHERE id = ?").run(d.kind, d.day, status, JSON.stringify(d), id);
+      if (Number(res.changes) === 0) throw new Error(`No health report with id ${id}`);
+      return reportOf(id);
+    },
+    report: reportOf,
+    reports: () => db.prepare("SELECT * FROM health_report ORDER BY day DESC, id DESC").all().map(toReport),
+    deleteReport(id) {
+      return tx(() => {
+        const tied = db.prepare("SELECT * FROM insight").all().map(toInsight).filter((x) => x.reportIds.includes(id));
+        for (const x of tied) db.prepare("DELETE FROM insight WHERE id = ?").run(x.id);
+        return { removed: Number(db.prepare("DELETE FROM health_report WHERE id = ?").run(id).changes) > 0, insights: tied.length };
+      });
+    },
+    addInsight(x) {
+      const res = db.prepare("INSERT INTO insight (role, kind, day, topic, text, basis, confidence, report_ids, for_roles, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)").run(x.role, x.kind, x.day, x.topic, x.text, x.basis, x.confidence, JSON.stringify(x.reportIds), JSON.stringify(x.forRoles), (/* @__PURE__ */ new Date()).toISOString());
+      return insightOf(Number(res.lastInsertRowid));
+    },
+    closeInsight(id, reason) {
+      const res = db.prepare("UPDATE insight SET closed_at = ?, closed_reason = ? WHERE id = ? AND closed_at IS NULL").run((/* @__PURE__ */ new Date()).toISOString(), reason, id);
+      if (Number(res.changes) === 0) throw new Error(`No open insight with id ${id}`);
+      return insightOf(id);
+    },
+    insights: (closed = false) => db.prepare(`SELECT * FROM insight ${closed ? "" : "WHERE closed_at IS NULL"} ORDER BY day DESC, id DESC`).all().map(toInsight),
+    tx,
     setSetting(key2, value) {
       db.prepare("INSERT INTO setting (key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(key2, value);
     },
@@ -58493,7 +58560,7 @@ function defaultKeyStore(env = process.env, platform = process.platform) {
 }
 
 // src/version.ts
-var VERSION2 = "0.2.1";
+var VERSION2 = "0.3.0";
 
 // src/updatecheck.ts
 var RELEASES_API = "https://api.github.com/repos/yaronr/coach/releases/latest";
@@ -58513,8 +58580,8 @@ var githubLatest = async () => {
   }
 };
 function parseVersion(v) {
-  const m = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(v.trim());
-  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+  const m2 = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(v.trim());
+  return m2 ? [Number(m2[1]), Number(m2[2]), Number(m2[3])] : null;
 }
 function isNewer(latest, current) {
   const a = parseVersion(latest);
@@ -58834,8 +58901,8 @@ function garminProvider(key2, opts = {}) {
   const sums = /* @__PURE__ */ new Map();
   const sumDone = /* @__PURE__ */ new Set();
   const intensityOf = (row3) => {
-    const m = isObj(row3.intensityMinutes) ? num2(row3.intensityMinutes.moderate) : null, v = isObj(row3.intensityMinutes) ? num2(row3.intensityMinutes.vigorous) : null;
-    return m === null && v === null ? null : (m ?? 0) + 2 * (v ?? 0);
+    const m2 = isObj(row3.intensityMinutes) ? num2(row3.intensityMinutes.moderate) : null, v = isObj(row3.intensityMinutes) ? num2(row3.intensityMinutes.vigorous) : null;
+    return m2 === null && v === null ? null : (m2 ?? 0) + 2 * (v ?? 0);
   };
   const stressOf = (row3) => {
     const s = isObj(row3.stress) ? num2(row3.stress.avgLevel) : null;
@@ -58920,12 +58987,12 @@ function garminProvider(key2, opts = {}) {
     },
     async wellness(day2) {
       const out = {};
-      const sum3 = await summary(day2);
-      if (sum3?.rhr != null) out.restingHr = sum3.rhr;
-      if (sum3?.bb != null) out.bodyBattery = sum3.bb;
-      if (sum3?.steps != null) out.steps = sum3.steps;
-      if (sum3?.intensityMin != null) out.intensityMin = sum3.intensityMin;
-      if (sum3?.stressAvg != null) out.stressAvg = sum3.stressAvg;
+      const sum4 = await summary(day2);
+      if (sum4?.rhr != null) out.restingHr = sum4.rhr;
+      if (sum4?.bb != null) out.bodyBattery = sum4.bb;
+      if (sum4?.steps != null) out.steps = sum4.steps;
+      if (sum4?.intensityMin != null) out.intensityMin = sum4.intensityMin;
+      if (sum4?.stressAvg != null) out.stressAvg = sum4.stressAvg;
       const hrv = await optional2(`/hrv-service/hrv/${day2}`);
       const avg = isObj(hrv) && isObj(hrv.hrvSummary) ? num2(hrv.hrvSummary.lastNightAvg) : null;
       if (avg !== null) out.hrvMs = avg;
@@ -58971,6 +59038,19 @@ var CHUNK_DAYS = 28;
 var DAY_MS2 = 864e5;
 var day = (d) => d.toISOString().slice(0, 10);
 var MAX_EXSUM_BYTES = 8192;
+function wantFullHistory(store, today2) {
+  const first2 = store.activities({})[0]?.startUtc.slice(0, 10);
+  if (first2 === void 0) return 0;
+  const night = store.wellness("0000-01-01", today2).find((w) => w.sleepH !== null || w.hrvMs !== null)?.day ?? today2;
+  const [pFrom, pTo] = (store.meta("wellness_pending") || "").split("..");
+  const asked = store.meta("full_history_from");
+  if (asked && asked <= first2) return pFrom && pTo ? daysBetween(pFrom, pTo) + 1 : 0;
+  const to = [addDays(night, -1), ...pTo ? [pTo] : []].sort().at(-1), from = [first2, ...pFrom ? [pFrom] : []].sort()[0];
+  if (from > to) return 0;
+  store.setMeta("wellness_pending", `${from}..${to}`);
+  store.setMeta("full_history_from", first2);
+  return daysBetween(from, to) + 1;
+}
 function storeExerciseSummaries(store, listed) {
   for (const r of listed) {
     if (!r.exerciseSummary) continue;
@@ -59012,7 +59092,7 @@ async function syncWith(root, provider, now, store, records, sleep2, onProgress)
     store.setMeta("sync_problem", problem ?? "");
     return { mode: "api", added: 0, duplicates: 0, removed: 0, lastSync, problem };
   };
-  const newest = store.activities({}).filter((x) => !x.deletedAt).reduce((m, x) => m === null || x.startUtc > m ? x.startUtc : m, null);
+  const newest = store.activities({}).filter((x) => !x.deletedAt).reduce((m2, x) => m2 === null || x.startUtc > m2 ? x.startUtc : m2, null);
   const anchor2 = store.meta("api_sync") || newest;
   const resume = store.meta("sync_from");
   const windowStart = resume ? /* @__PURE__ */ new Date(`${resume}T00:00:00Z`) : anchor2 ? new Date(new Date(anchor2).getTime() - WINDOW_DAYS * DAY_MS2) : null;
@@ -59087,7 +59167,8 @@ async function syncWith(root, provider, now, store, records, sleep2, onProgress)
   }
   const daysLeft = days.slice(wellness.length);
   const wellnessProblem = stop;
-  const floor = addDays(toDay, -BACKFILL_DAYS);
+  const oldest = store.activities({})[0]?.startUtc.slice(0, 10), twoYears = addDays(toDay, -BACKFILL_DAYS);
+  const floor = oldest !== void 0 && oldest < twoYears ? oldest : twoYears;
   let back = store.meta("summary_back") || toDay;
   const startBack = back;
   const backRows = [];
@@ -59108,18 +59189,18 @@ async function syncWith(root, provider, now, store, records, sleep2, onProgress)
   if (stop && fetched.length === 0 && wellness.length === 0) return fail(stop);
   const dec = [];
   let duplicates = 0;
-  const known = /* @__PURE__ */ new Map();
+  const known2 = /* @__PURE__ */ new Map();
   const dupMeta = [];
   try {
     for (const f of fetched) {
       const d = decodeFit(f.buf, zone);
       if (d.kind !== "activity") continue;
-      if (store.hasActivity(d.activity.id) || known.has(d.activity.id)) {
+      if (store.hasActivity(d.activity.id) || known2.has(d.activity.id)) {
         duplicates++;
         dupMeta.push([f.remoteId, d.activity.id]);
         continue;
       }
-      known.set(d.activity.id, f.remoteId);
+      known2.set(d.activity.id, f.remoteId);
       dec.push({ remoteId: f.remoteId, activity: d.activity, lengths: d.lengths });
     }
   } catch {
@@ -59184,138 +59265,6 @@ async function syncWith(root, provider, now, store, records, sleep2, onProgress)
   };
 }
 
-// src/admin.ts
-import { cpSync, existsSync as existsSync8, mkdirSync as mkdirSync5, readdirSync as readdirSync2, readFileSync as readFileSync5, renameSync, rmSync as rmSync4, statSync as statSync2 } from "node:fs";
-import { dirname as dirname5, join as join6, relative, resolve, sep } from "node:path";
-function* walk2(dir) {
-  for (const e of readdirSync2(dir, { withFileTypes: true })) {
-    const full = join6(dir, e.name);
-    if (e.isDirectory()) yield* walk2(full);
-    else if (e.isFile()) yield full;
-  }
-}
-function inside(parent, child) {
-  const rel = relative(resolve(parent), resolve(child));
-  return rel === "" || !rel.startsWith("..") && !rel.startsWith(sep) && resolve(rel) !== rel;
-}
-function inGitRepo(dir) {
-  let d = resolve(dir);
-  for (; ; ) {
-    if (existsSync8(join6(d, ".git"))) return true;
-    const parent = dirname5(d);
-    if (parent === d) return false;
-    d = parent;
-  }
-}
-function exportAll(root, destFolder) {
-  if (inside(root, destFolder)) throw new Error("Destination is inside the data folder");
-  if (inGitRepo(destFolder)) throw new Error("Destination is inside a git repository");
-  mkdirSync5(destFolder, { recursive: true });
-  cpSync(root, destFolder, { recursive: true });
-  let files = 0;
-  let bytes = 0;
-  for (const f of walk2(destFolder)) {
-    files++;
-    bytes += statSync2(f).size;
-  }
-  return { files, bytes };
-}
-function deleteAll(root, confirm) {
-  if (confirm !== "DELETE") throw new Error("Type DELETE to confirm");
-  rmSync4(root, { recursive: true, force: true });
-}
-var KEPT_META = ["last_sync", "wellness_sync", "wellness_pending", "summary_back"];
-var KEPT_PREFIXES = ["exsum:", "remote:", "remote_of:"];
-function rebuild(root) {
-  const p = paths(root);
-  let zone;
-  if (existsSync8(p.recordsDb)) {
-    const rec = openRecords(p.recordsDb);
-    zone = rec.setting("timezone") ?? void 0;
-    rec.close();
-  }
-  const useZone = zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const keptMeta = [];
-  let keptWellness = [];
-  const deleted = /* @__PURE__ */ new Map();
-  if (existsSync8(p.analyzedDb)) {
-    const old = openAnalyzed(p.analyzedDb);
-    for (const k of KEPT_META) {
-      const v = old.meta(k);
-      if (v !== null) keptMeta.push([k, v]);
-    }
-    for (const prefix of KEPT_PREFIXES) keptMeta.push(...old.metaWithPrefix(prefix));
-    keptWellness = old.wellness("0000-01-01", "9999-12-31");
-    for (const a of old.activities({})) if (a.deletedAt) deleted.set(a.id, a.deletedAt);
-    old.close();
-  }
-  const tmp = p.analyzedDb + ".rebuild";
-  const SUFFIXES = ["", "-wal", "-shm", "-journal"];
-  for (const suffix of SUFFIXES) rmSync4(tmp + suffix, { force: true });
-  const store = openAnalyzed(tmp);
-  let result;
-  try {
-    result = fill(store, p.raw, useZone, deleted, keptWellness, keptMeta);
-    store.close();
-  } catch (e) {
-    try {
-      store.close();
-    } catch {
-    }
-    for (const suffix of SUFFIXES) rmSync4(tmp + suffix, { force: true });
-    throw e;
-  }
-  for (const suffix of SUFFIXES.slice(1)) rmSync4(p.analyzedDb + suffix, { force: true });
-  renameSync(tmp, p.analyzedDb);
-  return result;
-}
-function fill(store, raw, useZone, deleted, keptWellness, keptMeta) {
-  const result = { files: 0, activities: 0, wellnessFiles: 0, duplicates: 0, skipped: {}, failed: [] };
-  const seen = /* @__PURE__ */ new Set();
-  const kept = (k, v) => k.startsWith("remote:") ? seen.has(v) : k.startsWith("remote_of:") ? seen.has(k.slice("remote_of:".length)) : true;
-  const keep = () => store.tx(() => {
-    for (const w of keptWellness) store.upsertWellness(w);
-    for (const [k, v] of keptMeta) if (kept(k, v)) store.setMeta(k, v);
-  });
-  if (!existsSync8(raw)) {
-    keep();
-    return result;
-  }
-  const acts = [];
-  const wellness = [];
-  for (const file of walk2(raw)) {
-    result.files++;
-    const parts = relative(join6(raw, "garmin"), file).split(sep);
-    const source = parts.length > 1 ? parts[0] : "garmin_export";
-    let d;
-    try {
-      d = decodeFit(readFileSync5(file), useZone);
-    } catch {
-      result.failed.push(file);
-      continue;
-    }
-    if (d.kind === "skipped") result.skipped[d.reason] = (result.skipped[d.reason] ?? 0) + 1;
-    else if (d.kind === "wellness") {
-      result.wellnessFiles++;
-      wellness.push(d.days);
-    } else if (seen.has(d.activity.id)) result.duplicates++;
-    else {
-      seen.add(d.activity.id);
-      acts.push({ source, file, activity: d.activity, lengths: d.lengths });
-    }
-  }
-  store.tx(() => {
-    for (const a of acts) seen.add(a.activity.id);
-    keep();
-    for (const a of acts) {
-      store.insertActivity({ ...a.activity, source: a.source, rawPath: a.file, deletedAt: deleted.get(a.activity.id) ?? null }, a.lengths);
-      result.activities++;
-    }
-    for (const days of wellness) for (const w of days) store.upsertWellness(w);
-  });
-  return result;
-}
-
 // src/metrics/coverage.ts
 function row(metric, days) {
   const s = [...days].sort();
@@ -59346,9 +59295,9 @@ function percentile(sorted, p) {
   const f = pos - i;
   return i + 1 < sorted.length ? sorted[i] + f * (sorted[i + 1] - sorted[i]) : sorted[i];
 }
-function normalRange(series, today, minCount = 14) {
-  const from = addDays(today, -28);
-  const to = addDays(today, -1);
+function normalRange(series, today2, minCount = 14) {
+  const from = addDays(today2, -28);
+  const to = addDays(today2, -1);
   const vals = series.filter((s) => s.v !== null && s.day >= from && s.day <= to).map((s) => s.v).sort((a, b) => a - b);
   if (vals.length < minCount) return null;
   return { lo: percentile(vals, 0.2), hi: percentile(vals, 0.8), n: vals.length, of: 28 };
@@ -59360,8 +59309,8 @@ function position(v, r) {
 // src/metrics/swim.ts
 var isSwim = (a) => !a.deletedAt && (a.sport === "swim_pool" || a.sport === "swim_open");
 var round1 = (x) => Math.round(x * 10) / 10;
-function weeklySwimKm(acts, today, zone, weeks) {
-  const cur = weekStart(today);
+function weeklySwimKm(acts, today2, zone, weeks) {
+  const cur = weekStart(today2);
   const sums = /* @__PURE__ */ new Map();
   for (const a of acts.filter(isSwim)) {
     const w = weekStart(localDay2(a.startUtc, a.utcOffsetMin, zone));
@@ -59374,13 +59323,13 @@ function weeklySwimKm(acts, today, zone, weeks) {
   }
   return out;
 }
-function longestSwimByMonth(acts, today, zone, months) {
+function longestSwimByMonth(acts, today2, zone, months) {
   const best = /* @__PURE__ */ new Map();
   for (const a of acts.filter(isSwim)) {
-    const m = localDay2(a.startUtc, a.utcOffsetMin, zone).slice(0, 7);
-    best.set(m, Math.max(best.get(m) ?? 0, a.timerS));
+    const m2 = localDay2(a.startUtc, a.utcOffsetMin, zone).slice(0, 7);
+    best.set(m2, Math.max(best.get(m2) ?? 0, a.timerS));
   }
-  let y = Number(today.slice(0, 4)), mo = Number(today.slice(5, 7));
+  let y = Number(today2.slice(0, 4)), mo = Number(today2.slice(5, 7));
   const out = [];
   for (let k = 0; k < months; k++) {
     const key2 = `${y}-${String(mo).padStart(2, "0")}`;
@@ -59397,8 +59346,8 @@ function longestSwimByMonth(acts, today, zone, months) {
 function median(v) {
   if (v.length === 0) return null;
   const s = [...v].sort((a, b) => a - b);
-  const m = s.length >> 1;
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  const m2 = s.length >> 1;
+  return s.length % 2 ? s[m2] : (s[m2 - 1] + s[m2]) / 2;
 }
 function mostCommon(items) {
   const c = /* @__PURE__ */ new Map();
@@ -59410,13 +59359,13 @@ function mostCommon(items) {
   }
   return best;
 }
-function strokeStats(acts, lengths, today, zone) {
-  const from = addDays(today, -56);
+function strokeStats(acts, lengths, today2, zone) {
+  const from = addDays(today2, -56);
   const byId = /* @__PURE__ */ new Map();
   for (const a of acts) {
     if (a.deletedAt || a.sport !== "swim_pool" || a.poolLengthM === null) continue;
     const day2 = localDay2(a.startUtc, a.utcOffsetMin, zone);
-    if (day2 >= from && day2 <= today) byId.set(a.id, { a, day: day2 });
+    if (day2 >= from && day2 <= today2) byId.set(a.id, { a, day: day2 });
   }
   const cand = lengths.filter((l) => l.active && l.stroke !== null && byId.has(l.activityId));
   const stroke = mostCommon(cand.map((l) => l.stroke));
@@ -59429,7 +59378,7 @@ function strokeStats(acts, lengths, today, zone) {
   const rate = median(used.filter((l) => l.cadence !== null).map((l) => l.cadence));
   const spl = median(used.filter((l) => l.strokes !== null).map((l) => l.strokes));
   if (rate === null || spl === null) return null;
-  const cur = weekStart(today);
+  const cur = weekStart(today2);
   const weekly = [];
   for (let k = 7; k >= 0; k--) {
     const w = addDays(cur, -7 * k);
@@ -59467,21 +59416,21 @@ function profileSummary(a, r, now) {
   const realToday = localDay2(now.toISOString(), null, zone);
   const acts = a.activities({}).filter((x) => !x.deletedAt);
   const withDay = acts.map((x) => ({ x, day: localDay2(x.startUtc, x.utcOffsetMin, zone) }));
-  const newest = withDay.reduce((m, y) => m === null || y.day > m ? y.day : m, null);
+  const newest = withDay.reduce((m2, y) => m2 === null || y.day > m2 ? y.day : m2, null);
   const allWellness = a.wellness("0000-01-01", "9999-12-31");
   const newestAny = newestDataDay(acts, allWellness, zone);
   const stale = newestAny !== null && daysBetween(newestAny, realToday) > 28;
-  const today = stale ? newestAny : realToday;
-  const yearAgo = addDays(today, -365);
-  const lastYear = withDay.filter((y) => y.day > yearAgo && y.day <= today);
+  const today2 = stale ? newestAny : realToday;
+  const yearAgo = addDays(today2, -365);
+  const lastYear = withDay.filter((y) => y.day > yearAgo && y.day <= today2);
   const mix = /* @__PURE__ */ new Map();
   for (const { x } of lastYear) {
-    const m = mix.get(x.sport) ?? { sessions: 0, s: 0 };
-    m.sessions++;
-    m.s += x.timerS;
-    mix.set(x.sport, m);
+    const m2 = mix.get(x.sport) ?? { sessions: 0, s: 0 };
+    m2.sessions++;
+    m2.s += x.timerS;
+    mix.set(x.sport, m2);
   }
-  const sportsMix = [...mix].map(([sport, m]) => ({ sport, sessions: m.sessions, hours: round12(m.s / 3600) })).sort((p, q) => q.hours - p.hours);
+  const sportsMix = [...mix].map(([sport, m2]) => ({ sport, sessions: m2.sessions, hours: round12(m2.s / 3600) })).sort((p, q) => q.hours - p.hours);
   const swims = lastYear.filter(({ x }) => x.sport === "swim_pool" || x.sport === "swim_open").map(({ x }) => x);
   const swim = swims.length === 0 ? null : {
     sessions: swims.length,
@@ -59489,19 +59438,19 @@ function profileSummary(a, r, now) {
     longestHours: round12(Math.max(...swims.map((x) => x.timerS)) / 3600),
     poolShare: Math.round(swims.filter((x) => x.sport === "swim_pool").length / swims.length * 100) / 100
   };
-  const wellness = a.wellness(addDays(today, -400), today);
-  const rangeOf = (pick2) => normalRange(wellness.map((w) => ({ day: w.day, v: pick2(w) })), today);
-  const poolActs = acts.filter((x) => x.sport === "swim_pool" && x.startUtc >= addDays(today, -60));
-  const stroke = strokeStats(acts, a.lengths(poolActs.map((x) => x.id)), today, zone);
+  const wellness = a.wellness(addDays(today2, -400), today2);
+  const rangeOf2 = (pick2) => normalRange(wellness.map((w) => ({ day: w.day, v: pick2(w) })), today2);
+  const poolActs = acts.filter((x) => x.sport === "swim_pool" && x.startUtc >= addDays(today2, -60));
+  const stroke = strokeStats(acts, a.lengths(poolActs.map((x) => x.id)), today2, zone);
   return {
     asOf: now.toISOString(),
     newestActivityDay: newest,
     newestDataDay: newestAny,
     stale,
-    windowEnd: today,
+    windowEnd: today2,
     sportsMix,
     swim,
-    wellness: { restingHr: rangeOf((w) => w.restingHr), hrvMs: rangeOf((w) => w.hrvMs), sleepH: rangeOf((w) => w.sleepH) },
+    wellness: { restingHr: rangeOf2((w) => w.restingHr), hrvMs: rangeOf2((w) => w.hrvMs), sleepH: rangeOf2((w) => w.sleepH) },
     stroke,
     coverage: coverage(acts, allWellness),
     notes: r.notes(),
@@ -59670,7 +59619,7 @@ function sessionReview(a, lengths, zone, splitM = SPLIT_M) {
   const swimS = sum(active.map((l) => l.timerS)), lenM = active.length * pool;
   const mix = /* @__PURE__ */ new Map();
   for (const l of active) mix.set(strokeOf(l), (mix.get(strokeOf(l)) ?? 0) + pool);
-  const noisyM = sum([...mix].filter(([s]) => NOISY_STROKES.has(s)).map(([, m]) => m));
+  const noisyM = sum([...mix].filter(([s]) => NOISY_STROKES.has(s)).map(([, m2]) => m2));
   const gap = a.distanceM ? Math.abs(lenM - a.distanceM) / a.distanceM : 0;
   const reps = repsOf(a, lengths, splitM);
   return {
@@ -59703,9 +59652,9 @@ function goalTarget(g2) {
   return t && { ...t, sendoffs: t.reps !== null ? g2.sendoffs ?? [] : [] };
 }
 function parseTarget(g2) {
-  const m = /(\d+)\s*[x×]\s*(\d+)\s*(?:m\b|meters?\b|metres?\b)?/i.exec(g2.title);
-  if (m) {
-    const reps = Number(m[1]), repM = Number(m[2]);
+  const m2 = /(\d+)\s*[x×]\s*(\d+)\s*(?:m\b|meters?\b|metres?\b)?/i.exec(g2.title);
+  if (m2) {
+    const reps = Number(m2[1]), repM = Number(m2[2]);
     if (inRange(reps, REPS_RANGE) && inRange(repM, REP_M_RANGE)) return { reps, repM, totalM: reps * repM };
   }
   if (/\d+\s*[x×]\s*\d+(?:[.,]\d+)?\s*km\b/i.test(g2.title)) return null;
@@ -59718,8 +59667,8 @@ function parseTarget(g2) {
   }
   return null;
 }
-function readiness(target, acts, lengthsOf, today, zone) {
-  const swims = acts.map((a) => ({ a, day: localDay2(a.startUtc, a.utcOffsetMin, zone) })).filter(({ a, day: day2 }) => (a.sport === "swim_pool" || a.sport === "swim_open") && !a.deletedAt && daysBetween(day2, today) >= 0 && daysBetween(day2, today) <= WINDOW_DAYS2).sort((x, y) => x.day.localeCompare(y.day) || x.a.startUtc.localeCompare(y.a.startUtc));
+function readiness(target, acts, lengthsOf, today2, zone) {
+  const swims = acts.map((a) => ({ a, day: localDay2(a.startUtc, a.utcOffsetMin, zone) })).filter(({ a, day: day2 }) => (a.sport === "swim_pool" || a.sport === "swim_open") && !a.deletedAt && daysBetween(day2, today2) >= 0 && daysBetween(day2, today2) <= WINDOW_DAYS2).sort((x, y) => x.day.localeCompare(y.day) || x.a.startUtc.localeCompare(y.a.startUtc));
   const found = [];
   if (target.reps !== null && target.repM !== null) {
     const pools = swims.filter(({ a }) => a.sport === "swim_pool" && a.poolLengthM);
@@ -59782,7 +59731,7 @@ function readiness(target, acts, lengthsOf, today, zone) {
 }
 
 // src/fit/watch.ts
-import { readFileSync as readFileSync6 } from "node:fs";
+import { readFileSync as readFileSync5 } from "node:fs";
 var num3 = (v) => typeof v === "number" && Number.isFinite(v) ? v : null;
 function watchOfSession(s) {
   if (!s) return null;
@@ -59791,7 +59740,7 @@ function watchOfSession(s) {
 }
 function readWatch(rawPath) {
   try {
-    const stream = stream_default.fromBuffer(readFileSync6(rawPath));
+    const stream = stream_default.fromBuffer(readFileSync5(rawPath));
     if (!decoder_default.isFIT(stream)) return null;
     return watchOfSession(new decoder_default(stream).read().messages.sessionMesgs?.[0]);
   } catch {
@@ -59800,13 +59749,13 @@ function readWatch(rawPath) {
 }
 
 // src/fit/hrtrack.ts
-import { readFileSync as readFileSync7 } from "node:fs";
+import { readFileSync as readFileSync6 } from "node:fs";
 
 // src/fit/rr.ts
 function readBeatIntervals(messages) {
   const out = [];
-  for (const m of messages?.hrvMesgs ?? []) {
-    for (const t of [].concat(m?.time ?? [])) if (typeof t === "number" && Number.isFinite(t) && t > 0 && t < 65.535) out.push(Math.round(t * 1e3));
+  for (const m2 of messages?.hrvMesgs ?? []) {
+    for (const t of [].concat(m2?.time ?? [])) if (typeof t === "number" && Number.isFinite(t) && t > 0 && t < 65.535) out.push(Math.round(t * 1e3));
   }
   return out;
 }
@@ -59814,12 +59763,12 @@ function readBeatIntervals(messages) {
 // src/fit/hrtrack.ts
 var MAX_SECONDS = 86400;
 var ms = (v) => v instanceof Date ? v.getTime() : null;
-function trackOf(m) {
-  const start = ms(m?.sessionMesgs?.[0]?.startTime);
+function trackOf(m2) {
+  const start = ms(m2?.sessionMesgs?.[0]?.startTime);
   if (start === null) return null;
   const hr = [];
   let any = false;
-  for (const r of m.recordMesgs ?? []) {
+  for (const r of m2.recordMesgs ?? []) {
     const t = ms(r.timestamp), h = num3(r.heartRate);
     if (t === null || h === null) continue;
     const i = Math.round((t - start) / 1e3);
@@ -59830,7 +59779,7 @@ function trackOf(m) {
   }
   if (!any) return null;
   const lengths = [];
-  for (const l of m.lengthMesgs ?? []) {
+  for (const l of m2.lengthMesgs ?? []) {
     const t = ms(l.startTime), e = num3(l.totalElapsedTime);
     if (t === null || e === null) {
       lengths.length = 0;
@@ -59843,10 +59792,10 @@ function trackOf(m) {
 }
 function readHrFile(rawPath) {
   try {
-    const stream = stream_default.fromBuffer(readFileSync7(rawPath));
+    const stream = stream_default.fromBuffer(readFileSync6(rawPath));
     if (!decoder_default.isFIT(stream)) return null;
-    const m = new decoder_default(stream).read().messages;
-    return { track: trackOf(m), rrMs: readBeatIntervals(m) };
+    const m2 = new decoder_default(stream).read().messages;
+    return { track: trackOf(m2), rrMs: readBeatIntervals(m2) };
   } catch {
     return null;
   }
@@ -59896,7 +59845,7 @@ function setHr(reps) {
   };
   const firstAvg = avg(reps.slice(0, k)), lastAvg = avg(reps.slice(-k));
   if (firstAvg === null || lastAvg === null) return null;
-  const top = withHr.reduce((m, r) => r.hr.max > m.hr.max ? r : m);
+  const top = withHr.reduce((m2, r) => r.hr.max > m2.hr.max ? r : m2);
   return { firstAvg, lastAvg, change: lastAvg - firstAvg, maxRep: { n: top.n, max: top.hr.max }, repsWithHr: withHr.length };
 }
 
@@ -59922,14 +59871,14 @@ function rmssd(rrMs) {
 }
 
 // src/fit/openwater.ts
-import { readFileSync as readFileSync8 } from "node:fs";
+import { readFileSync as readFileSync7 } from "node:fs";
 var seconds2 = (v) => v instanceof Date ? v.getTime() / 1e3 : num3(v);
 function readOpenWaterFile(rawPath) {
   try {
-    const stream = stream_default.fromBuffer(readFileSync8(rawPath));
+    const stream = stream_default.fromBuffer(readFileSync7(rawPath));
     if (!decoder_default.isFIT(stream)) return null;
-    const m = new decoder_default(stream).read().messages;
-    const records = m.recordMesgs ?? [];
+    const m2 = new decoder_default(stream).read().messages;
+    const records = m2.recordMesgs ?? [];
     const first2 = records.map((r) => seconds2(r.timestamp)).find((t) => t !== null) ?? null;
     const samples = [];
     for (const r of records) {
@@ -59937,7 +59886,7 @@ function readOpenWaterFile(rawPath) {
       if (t === null || first2 === null || d === null) continue;
       samples.push({ tS: t - first2, distanceM: d, cadence: num3(r.cadence), hr: num3(r.heartRate), tempC: num3(r.temperature) });
     }
-    return { watch: watchOfSession(m.sessionMesgs?.[0]), samples, rrMs: readBeatIntervals(m) };
+    return { watch: watchOfSession(m2.sessionMesgs?.[0]), samples, rrMs: readBeatIntervals(m2) };
   } catch {
     return null;
   }
@@ -59985,11 +59934,11 @@ function openWaterReview(samples, splitM = OW_SPLIT_M) {
     const p = s[k - 1], c = s[k];
     return c.distanceM === p.distanceM ? c.tS : p.tS + (d - p.distanceM) / (c.distanceM - p.distanceM) * (c.tS - p.tS);
   };
-  const stopIn = (t0, t1) => stops.reduce((sum3, st) => sum3 + Math.max(0, Math.min(st.end, t1) - Math.max(st.start, t0)), 0);
+  const stopIn = (t0, t1) => stops.reduce((sum4, st) => sum4 + Math.max(0, Math.min(st.end, t1) - Math.max(st.start, t0)), 0);
   const segment = (d0, d1) => {
     const t0 = timeAt(d0), t1 = d1 >= total ? endS : timeAt(d1), distanceM = d1 - d0;
     const idx = s.map((x, i) => i).filter((i) => s[i].distanceM > d0 && s[i].distanceM <= d1);
-    const strokes = idx.reduce((sum3, i) => sum3 + (i === 0 ? 0 : (s[i].cadence ?? 0) / 60 * Math.min(s[i].tS - s[i - 1].tS, MAX_STEP_S)), 0);
+    const strokes = idx.reduce((sum4, i) => sum4 + (i === 0 ? 0 : (s[i].cadence ?? 0) / 60 * Math.min(s[i].tS - s[i - 1].tS, MAX_STEP_S)), 0);
     const timeS = t1 - t0, stopS2 = stopIn(t0, t1), moving = timeS - stopS2;
     return {
       distanceM,
@@ -60005,7 +59954,7 @@ function openWaterReview(samples, splitM = OW_SPLIT_M) {
   const splits = [];
   for (let k = 0; k < full; k++) splits.push({ n: k + 1, ...segment(k * splitM, (k + 1) * splitM) });
   if (total - full * splitM >= splitM / 2) splits.push({ n: full + 1, ...segment(full * splitM, total) });
-  const stopS = stops.reduce((sum3, st) => sum3 + (st.end - st.start), 0);
+  const stopS = stops.reduce((sum4, st) => sum4 + (st.end - st.start), 0);
   const gaps = stops.slice(1).map((st, i) => st.start - stops[i].end);
   const movingS = endS - stopS;
   let thirds = null;
@@ -60037,7 +59986,7 @@ function openWaterReview(samples, splitM = OW_SPLIT_M) {
     stops: {
       count: stops.length,
       totalS: stopS,
-      longestS: stops.reduce((m, st) => Math.max(m, st.end - st.start), 0),
+      longestS: stops.reduce((m2, st) => Math.max(m2, st.end - st.start), 0),
       medianGapS: median(gaps),
       list: stops.map((st) => ({ atS: st.start, atDistanceM: st.distanceM, durationS: st.end - st.start }))
     },
@@ -60151,15 +60100,15 @@ function makeCtx(root, now, stores) {
   const p = paths(root);
   const a = stores?.a ?? openAnalyzed(p.analyzedDb), r = stores?.r ?? openRecords(p.recordsDb);
   const zone = zoneOf(r);
-  const today = localDay2(now.toISOString(), null, zone);
+  const today2 = localDay2(now.toISOString(), null, zone);
   const acts = a.activities({}).filter((x) => !x.deletedAt);
   const newest = newestDataDay(acts, a.wellness("0000-01-01", "9999-12-31"), zone);
-  const stale = newest !== null && daysBetween(newest, today) > 28;
-  return { a, r, now, zone, today, newest, stale, asOf: stale ? newest : today, acts };
+  const stale = newest !== null && daysBetween(newest, today2) > 28;
+  return { a, r, now, zone, today: today2, newest, stale, asOf: stale ? newest : today2, acts };
 }
 var WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-var monthName = (m) => MON[m - 1];
+var monthName = (m2) => MON[m2 - 1];
 var dayShort = (day2) => `${WD[(/* @__PURE__ */ new Date(`${day2}T00:00:00Z`)).getUTCDay()]} ${dayLabel(day2)}`;
 var dayLabel = (day2) => `${Number(day2.slice(8, 10))} ${monthName(Number(day2.slice(5, 7)))}`;
 var dayLong = (day2) => `${dayLabel(day2)} ${day2.slice(0, 4)}`;
@@ -60350,8 +60299,8 @@ function tilesHtml(r) {
 }
 var MIN_OW_POINTS = 3;
 var median2 = (v) => {
-  const x = [...v].sort((p, q) => p - q), m = x.length >> 1;
-  return x.length % 2 ? x[m] : (x[m - 1] + x[m]) / 2;
+  const x = [...v].sort((p, q) => p - q), m2 = x.length >> 1;
+  return x.length % 2 ? x[m2] : (x[m2 - 1] + x[m2]) / 2;
 };
 var kmLabel = (ow, i) => String(round(ow.splits.slice(0, i + 1).reduce((s, x) => s + x.distanceM, 0) / 1e3, 1));
 function owPaceChart(ow) {
@@ -60461,7 +60410,7 @@ var DURATION_KEYS = /* @__PURE__ */ new Set([
   "avgRestS",
   "paceSPerKm"
 ]);
-var SIGNED_KEYS = /* @__PURE__ */ new Set(["fade100S", "marginS", "vsCssS"]);
+var SIGNED_KEYS = /* @__PURE__ */ new Set(["fade100S", "marginS", "vsCssS", "paceChangeS"]);
 var NOISY = /* @__PURE__ */ new Set(["drill", "unknown", "mixed"]);
 var NOTES = {
   hr: "Heart rate is from the wrist in water. It lags by several seconds and has noise. Compare it only with the athlete's own swims, never with a norm. One value is not a verdict.",
@@ -60487,8 +60436,8 @@ var fmtDuration = (s) => {
   return h === 0 ? fmtPace(t) : `${h}:${String(Math.floor(t % 3600 / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
 };
 function parseMinSec(text, lo, hi) {
-  const m = /^(\d{1,2}):([0-5]\d)$/.exec(text.trim());
-  const t = m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
+  const m2 = /^(\d{1,2}):([0-5]\d)$/.exec(text.trim());
+  const t = m2 ? Number(m2[1]) * 60 + Number(m2[2]) : NaN;
   return t >= lo && t <= hi ? t : null;
 }
 function parseSendoff(s) {
@@ -60514,7 +60463,7 @@ var beatsOf = (rrMs) => {
 };
 var edges = (reps) => (reps.length > MAX_REPS ? [...reps.slice(0, EDGE_REPS), ...reps.slice(-EDGE_REPS)] : reps).map(capSplits);
 function swimReview(a, r, now, activityId, splitM) {
-  const zone = zoneOf(r), today = localDay2(now.toISOString(), null, zone);
+  const zone = zoneOf(r), today2 = localDay2(now.toISOString(), null, zone);
   const acts = a.activities({}).filter((x) => !x.deletedAt), swims = swimsNewestFirst(acts);
   const pick2 = activityId === void 0 ? swims[0] ?? null : swims.find((x) => x.id === activityId) ?? null;
   if (activityId !== void 0 && !pick2) throw new Error("Unknown activity");
@@ -60575,15 +60524,15 @@ function swimReview(a, r, now, activityId, splitM) {
     if (hrByRep?.some((x) => x.dropInRest !== void 0)) notes.push(NOTES.hrRest);
     if (beats) notes.push(NOTES.beats);
     if (pick2.sport !== "swim_open" && watch?.waterTempC != null) notes.push(NOTES.waterTemp);
-    if (rv.confidence === "low" || rv.strokeMix.length > 1 || rv.strokeMix.some((m) => NOISY.has(m.stroke))) notes.push(NOTES.mixed);
+    if (rv.confidence === "low" || rv.strokeMix.length > 1 || rv.strokeMix.some((m2) => NOISY.has(m2.stroke))) notes.push(NOTES.mixed);
     if (rv.reps.some((x) => x.strokesPerLength !== null)) notes.push(NOTES.strokes);
     if (rv.reps.some((x) => x.splits?.length)) notes.push(NOTES.splits);
     if (!account) notes.push(NOTES.noAccount);
   }
-  const goals = r.goals().filter((g2) => g2.day === null || g2.day >= today).flatMap((g2) => {
+  const goals = r.goals().filter((g2) => g2.day === null || g2.day >= today2).flatMap((g2) => {
     const target = goalTarget(g2);
     if (!target) return [];
-    const rd = readiness(target, acts, (ids) => a.lengths(ids), today, zone);
+    const rd = readiness(target, acts, (ids) => a.lengths(ids), today2, zone);
     if (rd.pace100S !== null && !notes.includes(NOTES.readinessPace)) notes.push(NOTES.readinessPace);
     const out = round2({ title: g2.title, day: g2.day, target, readiness: rd });
     if (rd.distanceShare !== null) out.readiness.distanceShareText = `${Math.round(rd.distanceShare * 100)}%`;
@@ -60598,10 +60547,406 @@ function swimReview(a, r, now, activityId, splitM) {
   return { swim, account, recent, goals, notes };
 }
 
+// src/activities.ts
+var ACTIVITY_NOTES = {
+  load: "Load exists only when the activity has heart-rate zones. A session without a load is still training.",
+  strength: "A strength or pilates session with no load still counts as training. Count it with its time.",
+  check: "Check these sessions before advice on load or on the timing of a hard swim.",
+  detail: "For the sets, exercises, laps and running form of one session, call activity_detail with its id."
+};
+var MAX_LIST = 200;
+var MAX_WEEK_DAYS = 366;
+var SPORT_TYPE = { swim_pool: "pool swim", swim_open: "open-water swim", strength: "strength", run: "run", ride: "ride" };
+var OTHER_BY_GROUP = { walking: "walk", hiking: "hike", kayaking: "kayak", swimming: "swim" };
+function activityType(sport, rawSport) {
+  if (sport !== "other") return SPORT_TYPE[sport];
+  const [group2 = "", kind = ""] = rawSport.toLowerCase().split("/");
+  if (kind === "pilates") return "pilates";
+  if (group2 === "training" && kind === "cardiotraining") return "cardio";
+  return OTHER_BY_GROUP[group2] ?? "other";
+}
+var startOf = (utc, offsetMin, zone) => offsetMin !== null ? new Date(new Date(utc).getTime() + offsetMin * 6e4).toISOString().slice(11, 16) : new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(utc));
+var byTime = (m2) => [...m2].map(([type, v]) => ({ type, ...v })).sort((x, y) => y.timerS - x.timerS || x.type.localeCompare(y.type));
+function activities(a, r, now, days = 28, sport, range, offset = 0) {
+  const zone = zoneOf(r);
+  const today2 = localDay2(now.toISOString(), null, zone);
+  const from = range?.from ?? addDays(today2, -(days - 1)), to = range?.to ?? today2;
+  const want = sport?.trim().toLowerCase();
+  const rows = a.activities({}).filter((x) => !x.deletedAt).map((x) => {
+    const type = activityType(x.sport, x.rawSport);
+    const off = x.sport === "swim_open" && r.swimFact(x.id)?.watchWorn === false;
+    return { x, type, day: localDay2(x.startUtc, x.utcOffsetMin, zone), avgHr: off ? null : x.avgHr, load: off ? null : x.load };
+  }).filter((y) => y.day >= from && y.day <= to && (!want || y.x.sport.toLowerCase() === want || y.type === want)).sort((p, q) => q.x.startUtc.localeCompare(p.x.startUtc));
+  const list = rows.slice(offset, offset + MAX_LIST).map((y) => ({
+    id: y.x.id,
+    day: y.day,
+    start: startOf(y.x.startUtc, y.x.utcOffsetMin, zone),
+    sport: y.x.sport,
+    type: y.type,
+    timerS: y.x.timerS,
+    distanceKm: y.x.distanceM === null ? null : y.x.distanceM / 1e3,
+    avgHr: y.avgHr,
+    load: y.load
+  }));
+  const weeks = [];
+  const longRange = daysBetween(from, to) > MAX_WEEK_DAYS;
+  if (!longRange) for (let ws = weekStart(from); ws <= weekStart(to); ws = addDays(ws, 7)) {
+    const inWeek = rows.filter((y) => y.day >= ws && y.day <= addDays(ws, 6));
+    const m2 = /* @__PURE__ */ new Map();
+    for (const y of inWeek) {
+      const v = m2.get(y.type) ?? { sessions: 0, timerS: 0 };
+      v.sessions++;
+      v.timerS += y.x.timerS;
+      m2.set(y.type, v);
+    }
+    const loads = inWeek.filter((y) => y.load !== null);
+    weeks.push({
+      weekStart: ws,
+      byType: byTime(m2),
+      totalS: inWeek.reduce((s, y) => s + y.x.timerS, 0),
+      sessions: inWeek.length,
+      load: loads.reduce((s, y) => s + y.load, 0),
+      withLoad: loads.length
+    });
+  }
+  const all = /* @__PURE__ */ new Map();
+  for (const y of rows) {
+    const v = all.get(y.type) ?? { sessions: 0, timerS: 0, lastDay: y.day };
+    v.sessions++;
+    v.timerS += y.x.timerS;
+    if (y.day > v.lastDay) v.lastDay = y.day;
+    all.set(y.type, v);
+  }
+  const byType = [...all].map(([type, v]) => ({ type, ...v, daysSince: daysBetween(v.lastDay, today2) })).sort((x, y) => y.timerS - x.timerS || x.type.localeCompare(y.type));
+  const next = offset + list.length < rows.length ? offset + list.length : null;
+  return round2({ today: today2, from, to, list, list_total: rows.length, ...next !== null ? { next_offset: next } : {}, weeks: longRange ? null : weeks, byType, notes: [...longRange ? ["This range is longer than a year, so it has no week table. For trends use history."] : [], ACTIVITY_NOTES.load, ACTIVITY_NOTES.strength, ACTIVITY_NOTES.check, ACTIVITY_NOTES.detail] });
+}
+
 // src/metrics/css.ts
 var NOISY2 = /* @__PURE__ */ new Set(["drill", "unknown", "mixed"]);
 function cssPace100(t400S, t200S) {
   return t400S > 2 * t200S ? (t400S - t200S) / 2 : null;
+}
+
+// src/openwater.ts
+var OW_SUMMARY_VERSION = 1;
+var NO_FILE = { quality: "no_records", wristTempC: null, minTempC: null, movingPace100S: null, strokeRate: null, stops: null, stopS: null, rateStatus: null };
+function owSummaryOf(a, x) {
+  const hit = a.owSummary(x.id, OW_SUMMARY_VERSION);
+  if (hit) return hit;
+  const file = readOpenWaterFile(x.rawPath);
+  if (!file) return NO_FILE;
+  const ow = openWaterReview(file.samples);
+  const s = {
+    quality: ow.quality,
+    wristTempC: ow.water?.tempC ?? file.watch?.waterTempC ?? null,
+    minTempC: ow.water?.minTempC ?? null,
+    movingPace100S: ow.movingPace100S,
+    strokeRate: ow.strokeRate,
+    stops: ow.stops?.count ?? null,
+    stopS: ow.stops?.totalS ?? null,
+    rateStatus: ow.thirds?.rateStatus ?? null
+  };
+  a.saveOwSummary(x.id, OW_SUMMARY_VERSION, s);
+  return s;
+}
+var MAX_LIST2 = 120;
+function owRows(a, r) {
+  const zone = zoneOf(r), facts = r.swimFacts();
+  return a.activities({}).filter((x) => !x.deletedAt && x.sport === "swim_open").sort((p, q) => q.startUtc.localeCompare(p.startUtc)).map((x) => owRow(x, owSummaryOf(a, x), facts.get(x.id) ?? null, zone));
+}
+function openWaterHistory(a, r, now, weeks, range, offset = 0) {
+  const today2 = localDay2(now.toISOString(), null, zoneOf(r)), from = range?.from ?? addDays(today2, -7 * weeks), to = range?.to ?? today2;
+  const rows = owRows(a, r).filter((x) => x.day >= from && x.day <= to);
+  const list = rows.slice(offset, offset + MAX_LIST2), next = offset + list.length < rows.length ? offset + list.length : null;
+  const counted = rows.filter((x) => x.counted);
+  const kms = counted.map((x) => x.km).filter((v) => v !== null);
+  const cold = counted.filter((x) => x.waterTempC !== null).reduce((m2, x) => m2 === null || x.waterTempC < m2.waterTempC ? x : m2, null);
+  const summary = {
+    swims: counted.length,
+    unconfirmed: rows.length - counted.length,
+    totalKm: kms.reduce((s, v) => s + v, 0),
+    longestS: counted.reduce((m2, x) => Math.max(m2, x.timerS), 0) || null,
+    longestKm: kms.length ? Math.max(...kms) : null,
+    coldestC: cold?.waterTempC ?? null,
+    coldestDay: cold?.day ?? null,
+    coldestSource: cold?.tempSource ?? null
+  };
+  const byTemp = [...BANDS.map((b) => b.band), "unknown"].flatMap((band) => {
+    const g2 = counted.filter((x) => bandOf(x.waterTempC) === band);
+    return g2.length === 0 ? [] : [{ band, swims: g2.length, totalS: g2.reduce((s, x) => s + x.timerS, 0), longestS: Math.max(...g2.map((x) => x.timerS)) }];
+  });
+  const notes = [...rows.some((x) => x.tempSource === "watch") ? [NOTES.waterTemp] : [], NOTES.openWaterPace, ...summary.unconfirmed > 0 ? [NOTES.unconfirmed] : []];
+  return round2({ ...range ? { from, to } : { weeks }, swims: list, swims_total: rows.length, ...next !== null ? { next_offset: next } : {}, summary, byTemp, notes });
+}
+
+// src/history.ts
+var HISTORY_NOTES = {
+  mix: "The pool pace is the median of all lengths of one stroke in one pool length (basis). More hard sets or more easy swims change it, not only fitness. Compare it with the strokes per length and with CSS tests.",
+  partial: "A period with partial: true is not complete. Do not compare its totals with a full period.",
+  few: "A pool period with fewer than 200 lengths has no pace change: too little data.",
+  change: "change fields compare a period with the one before it in the list. firstToLast compares the first and the last full period.",
+  body: "Resting heart rate, HRV and sleep are means of the nights that have data (days counts them). Another watch can measure differently. A period with null has no data on this computer.",
+  missingSleep: "Older periods have no sleep or HRV on this computer. Garmin may have them: offer sync with full_history true. It can run for an hour or more in the background."
+};
+var MIN_LENGTHS = 200;
+var MIN_NIGHTS = 10;
+var periodOf = (day2, by) => by === "year" ? day2.slice(0, 4) : by === "month" ? day2.slice(0, 7) : `${day2.slice(0, 4)}-Q${Math.ceil(Number(day2.slice(5, 7)) / 3)}`;
+function edges2(p, by) {
+  const y = Number(p.slice(0, 4)), m0 = by === "year" ? 1 : by === "month" ? Number(p.slice(5, 7)) : (Number(p.slice(6)) - 1) * 3 + 1, n = by === "year" ? 12 : by === "month" ? 1 : 3;
+  const first2 = (yy, mm) => `${mm > 12 ? yy + 1 : yy}-${String(mm > 12 ? mm - 12 : mm).padStart(2, "0")}-01`;
+  return [first2(y, m0), addDays(first2(y, m0 + n), -1)];
+}
+function periods(from, to, by) {
+  const out = [];
+  for (let d = from; d <= to; ) {
+    const p = periodOf(d, by);
+    out.push(p);
+    d = addDays(edges2(p, by)[1], 1);
+  }
+  return out;
+}
+var sum2 = (v) => v.reduce((s, x) => s + x, 0);
+var mean4 = (v, min = 1) => v.length < min ? null : sum2(v) / v.length;
+var nums = (v) => v.filter((x) => x !== null);
+var minus = (a, b) => a == null || b == null ? null : a - b;
+var group = (items, key2) => {
+  const m2 = /* @__PURE__ */ new Map();
+  for (const i of items) {
+    const k = key2(i);
+    const g2 = m2.get(k);
+    if (g2) g2.push(i);
+    else m2.set(k, [i]);
+  }
+  return m2;
+};
+function poolNumbers(ls, pool) {
+  return {
+    lengths: ls.length,
+    pace100S: median(ls.map((l) => l.timerS / pool * 100)),
+    strokesPerLength: median(nums(ls.map((l) => l.strokes))),
+    strokeRate: median(nums(ls.map((l) => l.cadence))),
+    swolf: median(nums(ls.map((l) => l.strokes === null ? null : l.timerS + l.strokes)))
+  };
+}
+var poolChange = (from, to) => !from || !to || from.lengths < MIN_LENGTHS || to.lengths < MIN_LENGTHS ? null : { paceChangeS: minus(to.pace100S, from.pace100S), strokesPerLengthChange: minus(to.strokesPerLength, from.strokesPerLength), strokeRateChange: minus(to.strokeRate, from.strokeRate), swolfChange: minus(to.swolf, from.swolf) };
+function history(x, a, r, now) {
+  const zone = zoneOf(r), today2 = localDay2(now.toISOString(), null, zone);
+  const all = a.activities({}).filter((y) => !y.deletedAt).map((y) => ({ x: y, day: localDay2(y.startUtc, y.utcOffsetMin, zone) })).filter((y) => y.day <= today2);
+  const nights = a.wellness("0000-01-01", today2);
+  const first2 = [...all.map((y) => y.day), ...nights.slice(0, 1).map((w) => w.day)].sort()[0];
+  if (first2 === void 0) return { from: null, to: null, periods: [], notes: ["No data is stored yet. Call sync."] };
+  const from = x.from !== void 0 && x.from > first2 ? x.from : first2, to = x.to !== void 0 && x.to < today2 ? x.to : today2;
+  if (from > to) throw new Error(`No data in that range: the stored history starts on ${first2}`);
+  const span = daysBetween(from, to), by = x.by ?? (span <= 550 ? "month" : span <= 1100 ? "quarter" : "year");
+  const inRange2 = (d) => d >= from && d <= to;
+  const acts = all.filter((y) => inRange2(y.day));
+  const pools = new Map(acts.filter((y) => y.x.sport === "swim_pool" && y.x.poolLengthM).map((y) => [y.x.id, y]));
+  const clean2 = a.lengths([...pools.keys()]).filter((l) => l.active && l.stroke !== null && !NOISY2.has(l.stroke));
+  const stroke = x.stroke?.trim().toLowerCase() ?? mostCommon(clean2.map((l) => l.stroke));
+  const ofStroke = clean2.filter((l) => l.stroke === stroke);
+  const pool = x.pool_length_m ?? mostCommon(ofStroke.map((l) => pools.get(l.activityId).x.poolLengthM));
+  const used = ofStroke.filter((l) => pools.get(l.activityId).x.poolLengthM === pool);
+  if ((x.stroke !== void 0 || x.pool_length_m !== void 0) && used.length === 0) {
+    throw new Error(`No ${x.stroke ?? ""} lengths in that pool. Stored strokes: ${[...new Set(clean2.map((l) => l.stroke))].join(", ") || "none"}. Stored pool lengths: ${[...new Set([...pools.values()].map((y) => y.x.poolLengthM))].join(", ") || "none"} m`);
+  }
+  const key2 = (d) => periodOf(d, by);
+  const actsBy = group(acts, (y) => key2(y.day)), lengthsBy = group(used, (l) => key2(pools.get(l.activityId).day));
+  const owBy = group(owRows(a, r).filter((y) => inRange2(y.day)), (y) => key2(y.day)), nightsBy = group(nights.filter((w) => inRange2(w.day)), (w) => key2(w.day));
+  const rows = periods(from, to, by).map((p) => {
+    const here = actsBy.get(p) ?? [], poolActs = here.filter((y) => y.x.sport === "swim_pool").map((y) => y.x);
+    const ow = owBy.get(p) ?? [], counted = ow.filter((y) => y.counted), ws = nightsBy.get(p) ?? [];
+    const [start, end] = edges2(p, by);
+    const km2 = (v) => sum2(v.map((y) => y.distanceM ?? 0)) / 1e3;
+    const byType = group(here.filter((y) => y.x.sport !== "swim_pool" && y.x.sport !== "swim_open"), (y) => activityType(y.x.sport, y.x.rawSport));
+    const night = (pick2) => {
+      const v = nums(ws.map(pick2));
+      return { mean: mean4(v, MIN_NIGHTS), days: v.length };
+    };
+    const n = pool === null ? null : poolNumbers(lengthsBy.get(p) ?? [], pool);
+    const kms = nums(counted.map((y) => y.km)), temps = nums(counted.map((y) => y.waterTempC));
+    return {
+      period: p,
+      ...start < from || end > to || end >= today2 ? { partial: true } : {},
+      pool: poolActs.length === 0 ? null : { swims: poolActs.length, km: km2(poolActs), totalS: sum2(poolActs.map((y) => y.timerS)), longestKm: Math.max(...poolActs.map((y) => y.distanceM ?? 0)) / 1e3, ...n && n.lengths > 0 ? n : { lengths: 0 } },
+      openWater: ow.length === 0 ? null : {
+        swims: counted.length,
+        unconfirmed: ow.length - counted.length,
+        km: sum2(kms),
+        totalS: sum2(counted.map((y) => y.timerS)),
+        longestKm: kms.length ? Math.max(...kms) : null,
+        movingPace100S: median(nums(counted.map((y) => y.movingPace100S))),
+        strokeRate: median(nums(counted.map((y) => y.strokeRate))),
+        coldestC: temps.length ? Math.min(...temps) : null
+      },
+      otherSports: [...byType].map(([type, v]) => ({ type, sessions: v.length, totalS: sum2(v.map((y) => y.x.timerS)) })).sort((m2, o) => o.totalS - m2.totalS),
+      body: ws.length === 0 ? null : { restingHr: night((w) => w.restingHr), hrvMs: night((w) => w.hrvMs), sleepH: night((w) => w.sleepH) },
+      n
+    };
+  });
+  const full = rows.filter((y) => !("partial" in y) && y.n && y.n.lengths >= MIN_LENGTHS);
+  const total = poolChange(full[0]?.n ?? void 0, full.length > 1 ? full.at(-1).n : void 0);
+  const firstNight = nights.find((w) => w.sleepH !== null || w.hrvMs !== null)?.day ?? null;
+  return round2({
+    from,
+    to,
+    by,
+    stored_from: first2,
+    basis: stroke === null || pool === null ? null : { stroke, poolLengthM: pool },
+    periods: rows.map(({ n, ...y }, i) => {
+      const c = poolChange(rows[i - 1]?.n ?? void 0, n ?? void 0);
+      return { ...y, ...c ? { poolChange: c } : {} };
+    }),
+    firstToLast: total && { from: full[0].period, to: full.at(-1).period, ...total },
+    sleep_and_hrv_from: firstNight,
+    notes: [
+      HISTORY_NOTES.mix,
+      HISTORY_NOTES.partial,
+      HISTORY_NOTES.few,
+      HISTORY_NOTES.change,
+      HISTORY_NOTES.body,
+      NOTES.openWaterPace,
+      ...firstNight === null || daysBetween(from, firstNight) > 31 ? [HISTORY_NOTES.missingSleep] : []
+    ]
+  });
+}
+function rangeOf(x, today2, days) {
+  for (const d of [x.from, x.to]) if (d !== void 0 && (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(`${d}T00:00:00Z`)) || addDays(d, 0) !== d)) throw new Error(`Bad day "${d}": write a real date as YYYY-MM-DD`);
+  const to = x.to !== void 0 && x.to < today2 ? x.to : today2, from = x.from ?? addDays(to, -(days - 1));
+  if (from > to) throw new Error("from must not be after to");
+  return { from, to };
+}
+
+// src/admin.ts
+import { cpSync, existsSync as existsSync8, mkdirSync as mkdirSync5, readdirSync as readdirSync2, readFileSync as readFileSync8, renameSync, rmSync as rmSync4, statSync as statSync2 } from "node:fs";
+import { dirname as dirname5, join as join6, relative, resolve, sep } from "node:path";
+function* walk2(dir) {
+  for (const e of readdirSync2(dir, { withFileTypes: true })) {
+    const full = join6(dir, e.name);
+    if (e.isDirectory()) yield* walk2(full);
+    else if (e.isFile()) yield full;
+  }
+}
+function inside(parent, child) {
+  const rel = relative(resolve(parent), resolve(child));
+  return rel === "" || !rel.startsWith("..") && !rel.startsWith(sep) && resolve(rel) !== rel;
+}
+function inGitRepo(dir) {
+  let d = resolve(dir);
+  for (; ; ) {
+    if (existsSync8(join6(d, ".git"))) return true;
+    const parent = dirname5(d);
+    if (parent === d) return false;
+    d = parent;
+  }
+}
+function exportAll(root, destFolder) {
+  if (inside(root, destFolder)) throw new Error("Destination is inside the data folder");
+  if (inGitRepo(destFolder)) throw new Error("Destination is inside a git repository");
+  mkdirSync5(destFolder, { recursive: true });
+  cpSync(root, destFolder, { recursive: true });
+  let files = 0;
+  let bytes = 0;
+  for (const f of walk2(destFolder)) {
+    files++;
+    bytes += statSync2(f).size;
+  }
+  return { files, bytes };
+}
+function deleteAll(root, confirm) {
+  if (confirm !== "DELETE") throw new Error("Type DELETE to confirm");
+  rmSync4(root, { recursive: true, force: true });
+}
+var KEPT_META = ["last_sync", "wellness_sync", "wellness_pending", "summary_back", "full_history_from"];
+var KEPT_PREFIXES = ["exsum:", "remote:", "remote_of:"];
+function rebuild(root) {
+  const p = paths(root);
+  let zone;
+  if (existsSync8(p.recordsDb)) {
+    const rec = openRecords(p.recordsDb);
+    zone = rec.setting("timezone") ?? void 0;
+    rec.close();
+  }
+  const useZone = zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const keptMeta = [];
+  let keptWellness = [];
+  const deleted = /* @__PURE__ */ new Map();
+  if (existsSync8(p.analyzedDb)) {
+    const old = openAnalyzed(p.analyzedDb);
+    for (const k of KEPT_META) {
+      const v = old.meta(k);
+      if (v !== null) keptMeta.push([k, v]);
+    }
+    for (const prefix of KEPT_PREFIXES) keptMeta.push(...old.metaWithPrefix(prefix));
+    keptWellness = old.wellness("0000-01-01", "9999-12-31");
+    for (const a of old.activities({})) if (a.deletedAt) deleted.set(a.id, a.deletedAt);
+    old.close();
+  }
+  const tmp = p.analyzedDb + ".rebuild";
+  const SUFFIXES = ["", "-wal", "-shm", "-journal"];
+  for (const suffix of SUFFIXES) rmSync4(tmp + suffix, { force: true });
+  const store = openAnalyzed(tmp);
+  let result;
+  try {
+    result = fill(store, p.raw, useZone, deleted, keptWellness, keptMeta);
+    store.close();
+  } catch (e) {
+    try {
+      store.close();
+    } catch {
+    }
+    for (const suffix of SUFFIXES) rmSync4(tmp + suffix, { force: true });
+    throw e;
+  }
+  for (const suffix of SUFFIXES.slice(1)) rmSync4(p.analyzedDb + suffix, { force: true });
+  renameSync(tmp, p.analyzedDb);
+  return result;
+}
+function fill(store, raw, useZone, deleted, keptWellness, keptMeta) {
+  const result = { files: 0, activities: 0, wellnessFiles: 0, duplicates: 0, skipped: {}, failed: [] };
+  const seen = /* @__PURE__ */ new Set();
+  const kept = (k, v) => k.startsWith("remote:") ? seen.has(v) : k.startsWith("remote_of:") ? seen.has(k.slice("remote_of:".length)) : true;
+  const keep = () => store.tx(() => {
+    for (const w of keptWellness) store.upsertWellness(w);
+    for (const [k, v] of keptMeta) if (kept(k, v)) store.setMeta(k, v);
+  });
+  if (!existsSync8(raw)) {
+    keep();
+    return result;
+  }
+  const acts = [];
+  const wellness = [];
+  for (const file of walk2(raw)) {
+    result.files++;
+    const parts = relative(join6(raw, "garmin"), file).split(sep);
+    const source = parts.length > 1 ? parts[0] : "garmin_export";
+    let d;
+    try {
+      d = decodeFit(readFileSync8(file), useZone);
+    } catch {
+      result.failed.push(file);
+      continue;
+    }
+    if (d.kind === "skipped") result.skipped[d.reason] = (result.skipped[d.reason] ?? 0) + 1;
+    else if (d.kind === "wellness") {
+      result.wellnessFiles++;
+      wellness.push(d.days);
+    } else if (seen.has(d.activity.id)) result.duplicates++;
+    else {
+      seen.add(d.activity.id);
+      acts.push({ source, file, activity: d.activity, lengths: d.lengths });
+    }
+  }
+  store.tx(() => {
+    for (const a of acts) seen.add(a.activity.id);
+    keep();
+    for (const a of acts) {
+      store.insertActivity({ ...a.activity, source: a.source, rawPath: a.file, deletedAt: deleted.get(a.activity.id) ?? null }, a.lengths);
+      result.activities++;
+    }
+    for (const days of wellness) for (const w of days) store.upsertWellness(w);
+  });
+  return result;
 }
 
 // src/physiology.ts
@@ -60613,10 +60958,10 @@ var PHYSIOLOGY_NOTES = [
   "Strokes are counted on the watch arm only.",
   "CSS comes only from a real 400 m + 200 m test. Without a test, css is null. Never estimate it from training reps.",
   "Open-water swims are not in these numbers.",
-  "VO2 max, lactate threshold, beat-to-beat heart data and raw motion data are not available from the watch for swimming."
+  "VO2 max, lactate threshold, beat-to-beat heart data and raw motion data are not available from the watch for swimming. A lab test can hold some of them: see health_reports."
 ];
 var med = (v) => median(v.filter((x) => x !== null));
-var mean4 = (v) => v.reduce((s, x) => s + x, 0) / v.length;
+var mean5 = (v) => v.reduce((s, x) => s + x, 0) / v.length;
 function weekRow(week, ls, pool) {
   return {
     week,
@@ -60627,13 +60972,13 @@ function weekRow(week, ls, pool) {
     swolf: med(ls.map((l) => l.strokes === null ? null : l.timerS + l.strokes))
   };
 }
-function weeklyTable(acts, lengths, today, zone) {
-  const from = addDays(weekStart(today), -7 * (WEEKS - 1));
+function weeklyTable(acts, lengths, today2, zone) {
+  const from = addDays(weekStart(today2), -7 * (WEEKS - 1));
   const day2 = /* @__PURE__ */ new Map();
   for (const a of acts) {
     if (a.deletedAt || a.sport !== "swim_pool" || !a.poolLengthM) continue;
     const d = localDay2(a.startUtc, a.utcOffsetMin, zone);
-    if (d >= from && d <= today) day2.set(a.id, { pool: a.poolLengthM, day: d });
+    if (d >= from && d <= today2) day2.set(a.id, { pool: a.poolLengthM, day: d });
   }
   const cand = lengths.filter((l) => l.active && l.stroke !== null && !NOISY2.has(l.stroke) && day2.has(l.activityId));
   const stroke = mostCommon(cand.map((l) => l.stroke));
@@ -60643,7 +60988,7 @@ function weeklyTable(acts, lengths, today, zone) {
   const used = ofStroke.filter((l) => day2.get(l.activityId).pool === pool);
   const weeks = [];
   for (let k = WEEKS - 1; k >= 0; k--) {
-    const w = addDays(weekStart(today), -7 * k);
+    const w = addDays(weekStart(today2), -7 * k);
     const ls = used.filter((l) => weekStart(day2.get(l.activityId).day) === w);
     if (ls.length > 0) weeks.push(weekRow(w, ls, pool));
   }
@@ -60653,7 +60998,7 @@ function halves(weeks, pick2) {
   const n = Math.floor(weeks.length / 2);
   const vals = (ws) => ws.map(pick2).filter((x) => x !== null);
   const a = vals(weeks.slice(0, n)), b = vals(weeks.slice(weeks.length - n));
-  return weeks.length < MIN_TREND_WEEKS || a.length === 0 || b.length === 0 ? null : [mean4(a), mean4(b)];
+  return weeks.length < MIN_TREND_WEEKS || a.length === 0 || b.length === 0 ? null : [mean5(a), mean5(b)];
 }
 function weeklyTrend(weeks) {
   const s = halves(weeks, (w) => w.strokesPerLength), p = halves(weeks, (w) => w.pace100S);
@@ -60663,20 +61008,20 @@ function weeklyTrend(weeks) {
   };
 }
 function physiology(a, r, now) {
-  const zone = zoneOf(r), today = localDay2(now.toISOString(), null, zone);
+  const zone = zoneOf(r), today2 = localDay2(now.toISOString(), null, zone);
   const acts = a.activities({}).filter((x) => !x.deletedAt);
   const pools = acts.filter((x) => x.sport === "swim_pool");
   const lengths = pools.length ? a.lengths(pools.map((x) => x.id)) : [];
   const test = r.latestCssTest();
   const pace = test && cssPace100(test.t400S, test.t200S);
-  const css = test && pace !== null ? { kind: "test", day: test.day, ageDays: daysBetween(test.day, today), pace100S: pace, t400S: test.t400S, t200S: test.t200S } : null;
-  const goals = r.goals().filter((g2) => g2.day === null || g2.day >= today).flatMap((g2) => {
+  const css = test && pace !== null ? { kind: "test", day: test.day, ageDays: daysBetween(test.day, today2), pace100S: pace, t400S: test.t400S, t200S: test.t200S } : null;
+  const goals = r.goals().filter((g2) => g2.day === null || g2.day >= today2).flatMap((g2) => {
     const t = goalTarget(g2);
     if (!t || t.reps === null) return [];
-    const p = readiness(t, acts, (ids) => a.lengths(ids), today, zone).pace100S;
+    const p = readiness(t, acts, (ids) => a.lengths(ids), today2, zone).pace100S;
     return [{ title: g2.title, pace100S: p, ...p !== null && css ? { vsCssS: p - css.pace100S } : {} }];
   });
-  const { basis, weeks } = weeklyTable(acts, lengths, today, zone);
+  const { basis, weeks } = weeklyTable(acts, lengths, today2, zone);
   return round2({ css, goals, weeks, basis, trend: weeklyTrend(weeks), notes: PHYSIOLOGY_NOTES });
 }
 
@@ -60701,24 +61046,24 @@ var fmtHours = (h) => {
   const t = Math.round(Math.round(h * 10) * 6);
   return `${Math.floor(t / 60)} h ${String(t % 60)} min`;
 };
-var mean5 = (v) => v.reduce((s, x) => s + x, 0) / v.length;
-function signal(rows, key2, today, text) {
+var mean6 = (v) => v.reduce((s, x) => s + x, 0) / v.length;
+function signal(rows, key2, today2, text) {
   const val = (from, to) => rows.filter((r) => r.day >= from && r.day <= to && r[key2] !== null).map((r) => r[key2]);
   const t = (n) => text && n !== null ? text(n) : null;
   const tx = (name, n) => text && n !== null ? { [name]: text(n) } : {};
-  const lastRow = rows.filter((r) => r.day >= addDays(today, -(LAST_DAYS - 1)) && r.day <= today && r[key2] !== null).sort((x, y) => y.day.localeCompare(x.day))[0];
-  const week = val(addDays(today, -6), today);
-  const avg7 = week.length >= MIN_AVG7 ? mean5(week) : null;
-  const base = val(addDays(today, -BASELINE_FROM), addDays(today, -BASELINE_TO));
+  const lastRow = rows.filter((r) => r.day >= addDays(today2, -(LAST_DAYS - 1)) && r.day <= today2 && r[key2] !== null).sort((x, y) => y.day.localeCompare(x.day))[0];
+  const week = val(addDays(today2, -6), today2);
+  const avg7 = week.length >= MIN_AVG7 ? mean6(week) : null;
+  const base = val(addDays(today2, -BASELINE_FROM), addDays(today2, -BASELINE_TO));
   let baseline = null;
   if (base.length >= MIN_BASELINE) {
-    const m = mean5(base), sd = Math.sqrt(base.reduce((s, x) => s + (x - m) ** 2, 0) / (base.length - 1));
-    baseline = { mean: m, sd, lo: m - sd, hi: m + sd, n: base.length };
+    const m2 = mean6(base), sd = Math.sqrt(base.reduce((s, x) => s + (x - m2) ** 2, 0) / (base.length - 1));
+    baseline = { mean: m2, sd, lo: m2 - sd, hi: m2 + sd, n: base.length };
   }
-  const position2 = avg7 === null || baseline === null ? null : avg7 < baseline.lo ? "below" : avg7 > baseline.hi ? "above" : "within";
+  const position3 = avg7 === null || baseline === null ? null : avg7 < baseline.lo ? "below" : avg7 > baseline.hi ? "above" : "within";
   const trend = Array.from({ length: TREND_WEEKS }, (_, i) => {
-    const ws = addDays(weekStart(today), -7 * (TREND_WEEKS - 1 - i)), e = addDays(ws, 6), v = val(ws, e < today ? e : today);
-    const avg = v.length >= MIN_WEEK ? mean5(v) : null;
+    const ws = addDays(weekStart(today2), -7 * (TREND_WEEKS - 1 - i)), e = addDays(ws, 6), v = val(ws, e < today2 ? e : today2);
+    const avg = v.length >= MIN_WEEK ? mean6(v) : null;
     return { weekStart: ws, avg, ...tx("avgText", avg), n: v.length };
   });
   return {
@@ -60727,15 +61072,15 @@ function signal(rows, key2, today, text) {
     ...tx("avg7Text", avg7),
     n7: week.length,
     baseline: baseline && { ...baseline, ...text ? { meanText: t(baseline.mean), sdText: t(baseline.sd), loText: t(baseline.lo), hiText: t(baseline.hi) } : {} },
-    position: position2,
+    position: position3,
     trend
   };
 }
-function bodySignals(a, r, now, days = 28) {
-  const today = localDay2(now.toISOString(), null, zoneOf(r));
-  const from = [addDays(today, -BASELINE_FROM - 1), addDays(weekStart(addDays(today, -1)), -7 * (TREND_WEEKS - 1)), addDays(weekStart(today), -7 * (TREND_WEEKS - 1)), addDays(today, -(days - 1))].sort()[0];
-  const rows = a.wellness(from, today);
-  const list = rows.filter((x) => x.day >= addDays(today, -(days - 1))).sort((x, y) => y.day.localeCompare(x.day)).map((x) => ({
+function bodySignals(a, r, now, days = 28, range) {
+  const today2 = localDay2(now.toISOString(), null, zoneOf(r));
+  const from = [addDays(today2, -BASELINE_FROM - 1), addDays(weekStart(addDays(today2, -1)), -7 * (TREND_WEEKS - 1)), addDays(weekStart(today2), -7 * (TREND_WEEKS - 1)), addDays(today2, -(days - 1))].sort()[0];
+  const rows = a.wellness(from, today2);
+  const list = (range ? a.wellness(range.from, range.to) : rows.filter((x) => x.day >= addDays(today2, -(days - 1)))).sort((x, y) => y.day.localeCompare(x.day)).map((x) => ({
     day: x.day,
     hrvMs: x.hrvMs,
     restingHr: x.restingHr,
@@ -60745,13 +61090,13 @@ function bodySignals(a, r, now, days = 28) {
     steps: x.steps,
     intensityMin: x.intensityMin,
     stressAvg: x.stressAvg,
-    ...x.day === today ? { partial: true } : {}
+    ...x.day === today2 ? { partial: true } : {}
   }));
-  const yesterday = addDays(today, -1);
+  const yesterday = addDays(today2, -1);
   const signals = {
-    hrv: signal(rows, "hrvMs", today),
-    restingHr: signal(rows, "restingHr", today),
-    sleepH: signal(rows, "sleepH", today, fmtHours),
+    hrv: signal(rows, "hrvMs", today2),
+    restingHr: signal(rows, "restingHr", today2),
+    sleepH: signal(rows, "sleepH", today2, fmtHours),
     steps: signal(rows, "steps", yesterday),
     intensityMin: signal(rows, "intensityMin", yesterday),
     stressAvg: signal(rows, "stressAvg", yesterday)
@@ -60765,79 +61110,7 @@ function bodySignals(a, r, now, days = 28) {
     BODY_NOTES.swims,
     ...signals.hrv.position === "below" || signals.restingHr.position === "above" ? [BODY_NOTES.ask] : []
   ];
-  return round2({ today, days: list, signals, notes });
-}
-
-// src/activities.ts
-var ACTIVITY_NOTES = {
-  load: "Load exists only when the activity has heart-rate zones. A session without a load is still training.",
-  strength: "A strength or pilates session with no load still counts as training. Count it with its time.",
-  check: "Check these sessions before advice on load or on the timing of a hard swim.",
-  detail: "For the sets, exercises, laps and running form of one session, call activity_detail with its id."
-};
-var MAX_LIST = 200;
-var SPORT_TYPE = { swim_pool: "pool swim", swim_open: "open-water swim", strength: "strength", run: "run", ride: "ride" };
-var OTHER_BY_GROUP = { walking: "walk", hiking: "hike", kayaking: "kayak", swimming: "swim" };
-function activityType(sport, rawSport) {
-  if (sport !== "other") return SPORT_TYPE[sport];
-  const [group = "", kind = ""] = rawSport.toLowerCase().split("/");
-  if (kind === "pilates") return "pilates";
-  if (group === "training" && kind === "cardiotraining") return "cardio";
-  return OTHER_BY_GROUP[group] ?? "other";
-}
-var startOf = (utc, offsetMin, zone) => offsetMin !== null ? new Date(new Date(utc).getTime() + offsetMin * 6e4).toISOString().slice(11, 16) : new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(utc));
-var byTime = (m) => [...m].map(([type, v]) => ({ type, ...v })).sort((x, y) => y.timerS - x.timerS || x.type.localeCompare(y.type));
-function activities(a, r, now, days = 28, sport) {
-  const zone = zoneOf(r);
-  const today = localDay2(now.toISOString(), null, zone);
-  const from = addDays(today, -(days - 1));
-  const want = sport?.trim().toLowerCase();
-  const rows = a.activities({}).filter((x) => !x.deletedAt).map((x) => {
-    const type = activityType(x.sport, x.rawSport);
-    const off = x.sport === "swim_open" && r.swimFact(x.id)?.watchWorn === false;
-    return { x, type, day: localDay2(x.startUtc, x.utcOffsetMin, zone), avgHr: off ? null : x.avgHr, load: off ? null : x.load };
-  }).filter((y) => y.day >= from && y.day <= today && (!want || y.x.sport.toLowerCase() === want || y.type === want)).sort((p, q) => q.x.startUtc.localeCompare(p.x.startUtc));
-  const list = rows.slice(0, MAX_LIST).map((y) => ({
-    id: y.x.id,
-    day: y.day,
-    start: startOf(y.x.startUtc, y.x.utcOffsetMin, zone),
-    sport: y.x.sport,
-    type: y.type,
-    timerS: y.x.timerS,
-    distanceKm: y.x.distanceM === null ? null : y.x.distanceM / 1e3,
-    avgHr: y.avgHr,
-    load: y.load
-  }));
-  const weeks = [];
-  for (let ws = weekStart(from); ws <= weekStart(today); ws = addDays(ws, 7)) {
-    const inWeek = rows.filter((y) => y.day >= ws && y.day <= addDays(ws, 6));
-    const m = /* @__PURE__ */ new Map();
-    for (const y of inWeek) {
-      const v = m.get(y.type) ?? { sessions: 0, timerS: 0 };
-      v.sessions++;
-      v.timerS += y.x.timerS;
-      m.set(y.type, v);
-    }
-    const loads = inWeek.filter((y) => y.load !== null);
-    weeks.push({
-      weekStart: ws,
-      byType: byTime(m),
-      totalS: inWeek.reduce((s, y) => s + y.x.timerS, 0),
-      sessions: inWeek.length,
-      load: loads.reduce((s, y) => s + y.load, 0),
-      withLoad: loads.length
-    });
-  }
-  const all = /* @__PURE__ */ new Map();
-  for (const y of rows) {
-    const v = all.get(y.type) ?? { sessions: 0, timerS: 0, lastDay: y.day };
-    v.sessions++;
-    v.timerS += y.x.timerS;
-    if (y.day > v.lastDay) v.lastDay = y.day;
-    all.set(y.type, v);
-  }
-  const byType = [...all].map(([type, v]) => ({ type, ...v, daysSince: daysBetween(v.lastDay, today) })).sort((x, y) => y.timerS - x.timerS || x.type.localeCompare(y.type));
-  return round2({ today, from, list, list_total: rows.length, weeks, byType, notes: [ACTIVITY_NOTES.load, ACTIVITY_NOTES.strength, ACTIVITY_NOTES.check, ACTIVITY_NOTES.detail] });
+  return round2({ today: today2, days: list, signals, notes });
 }
 
 // src/activitydetail.ts
@@ -60867,8 +61140,8 @@ function readActivityFile(rawPath) {
     return null;
   }
 }
-var mean6 = (v) => v.length === 0 ? null : v.reduce((s, x) => s + x, 0) / v.length;
-var sum2 = (v) => v.reduce((s, x) => s + x, 0);
+var mean7 = (v) => v.length === 0 ? null : v.reduce((s, x) => s + x, 0) / v.length;
+var sum3 = (v) => v.reduce((s, x) => s + x, 0);
 var positive = (v) => {
   const n = num3(v);
   return n !== null && n > 0 ? n : null;
@@ -60884,8 +61157,8 @@ var first = (...v) => {
 var scale2 = (v, f) => v === null ? null : v * f;
 var paceOf = (speedMs) => speedMs !== null && speedMs > 0 ? 1e3 / speedMs : null;
 var speedOf = (x) => positive(x?.enhancedAvgSpeed) ?? positive(x?.avgSpeed) ?? (positive(x?.totalDistance) !== null && positive(x?.totalTimerTime) !== null ? x.totalDistance / x.totalTimerTime : null);
-function zonesOf(m) {
-  const z = (m?.timeInZoneMesgs ?? []).find((x) => x?.referenceMesg === "session");
+function zonesOf(m2) {
+  const z = (m2?.timeInZoneMesgs ?? []).find((x) => x?.referenceMesg === "session");
   const list = (t, b) => {
     if (!Array.isArray(t) || t.length === 0) return null;
     return t.map((x, i) => ({ zone: i, timeS: num3(x) ?? 0, bound: Array.isArray(b) ? num3(b[i]) : null }));
@@ -60897,8 +61170,8 @@ function trainingEffectOf(s) {
   const aerobic = num3(s?.totalTrainingEffect), anaerobic = num3(s?.totalAnaerobicTrainingEffect);
   return aerobic === null && anaerobic === null ? null : { aerobic, anaerobic };
 }
-function plainLaps(m) {
-  return (m?.lapMesgs ?? []).slice(0, MAX_LAPS).map((l, i) => ({ n: i + 1, timerS: num3(l.totalTimerTime), distanceKm: scale2(num3(l.totalDistance), 1e-3), avgHr: num3(l.avgHeartRate) }));
+function plainLaps(m2) {
+  return (m2?.lapMesgs ?? []).slice(0, MAX_LAPS).map((l, i) => ({ n: i + 1, timerS: num3(l.totalTimerTime), distanceKm: scale2(num3(l.totalDistance), 1e-3), avgHr: num3(l.avgHeartRate) }));
 }
 var g = (primary, secondary = []) => ({ primary, secondary });
 var MUSCLES = {
@@ -60989,8 +61262,8 @@ function sameCounts(fit, connect) {
   const a = [...fit].filter(([, n]) => n > 0).sort(), b = [...c].filter(([, n]) => n > 0).sort();
   return a.length === b.length && a.every(([k, n], i) => k === b[i][0] && n === b[i][1]);
 }
-function strengthOf(m, connect) {
-  const all = [...m?.setMesgs ?? []].sort((p, q) => (times(p.startTime) ?? 0) - (times(q.startTime) ?? 0) || (num3(p.messageIndex) ?? 0) - (num3(q.messageIndex) ?? 0));
+function strengthOf(m2, connect) {
+  const all = [...m2?.setMesgs ?? []].sort((p, q) => (times(p.startTime) ?? 0) - (times(q.startTime) ?? 0) || (num3(p.messageIndex) ?? 0) - (num3(q.messageIndex) ?? 0));
   const rests = all.filter((s) => s.setType === "rest").map((s) => num3(s.duration)).filter((x) => x !== null);
   const rows = [];
   all.forEach((s, i) => {
@@ -61042,13 +61315,13 @@ function strengthOf(m, connect) {
   if (rows.length > MAX_SETS) notes.push(NOTES2.setsCut);
   const block = {
     activeSets: rows.length,
-    totalReps: sum2(rows.map((r) => r.reps ?? 0)),
-    volumeKg: vol.length > 0 ? sum2(vol) : null,
-    workS: sum2(work),
-    restS: sum2(rests),
-    avgRestS: mean6(rests),
-    exercises: [...ex.values()].map((e) => ({ exercise: e.exercise, category: e.category, sets: e.sets, reps: e.reps, topKg: e.topKg, volumeKg: e.vol.length > 0 ? sum2(e.vol) : null, firstSet: e.firstSet })),
-    muscles: [...muscles].map(([group, c]) => ({ group, ...c })).sort((p, q) => q.sets - p.sets || q.primarySets - p.primarySets || p.group.localeCompare(q.group)),
+    totalReps: sum3(rows.map((r) => r.reps ?? 0)),
+    volumeKg: vol.length > 0 ? sum3(vol) : null,
+    workS: sum3(work),
+    restS: sum3(rests),
+    avgRestS: mean7(rests),
+    exercises: [...ex.values()].map((e) => ({ exercise: e.exercise, category: e.category, sets: e.sets, reps: e.reps, topKg: e.topKg, volumeKg: e.vol.length > 0 ? sum3(e.vol) : null, firstSet: e.firstSet })),
+    muscles: [...muscles].map(([group2, c]) => ({ group: group2, ...c })).sort((p, q) => q.sets - p.sets || q.primarySets - p.primarySets || p.group.localeCompare(q.group)),
     unnamedSets,
     garminConnect: connect,
     namesMatchConnect,
@@ -61069,26 +61342,26 @@ var runForm = (x) => ({
   verticalOscillationMm: positive(x?.avgVerticalOscillation),
   verticalRatioPct: positive(x?.avgVerticalRatio)
 });
-var recordMean = (recs, f) => mean6(recs.map(f).filter((x) => x !== null));
-function hrRiseForSamePacePct(m, timerS) {
+var recordMean = (recs, f) => mean7(recs.map(f).filter((x) => x !== null));
+function hrRiseForSamePacePct(m2, timerS) {
   if (timerS < MIN_DECOUPLING_S) return null;
-  const recs = (m?.recordMesgs ?? []).map((r) => ({ t: times(r.timestamp), hr: positive(r.heartRate), v: first(r.enhancedSpeed, r.speed) }));
+  const recs = (m2?.recordMesgs ?? []).map((r) => ({ t: times(r.timestamp), hr: positive(r.heartRate), v: first(r.enhancedSpeed, r.speed) }));
   const stamped = recs.filter((r) => r.t !== null);
   if (stamped.length < 2) return null;
   const good = stamped.filter((r) => r.hr !== null && r.v !== null);
   if (good.length / recs.length < MIN_DECOUPLING_COVERAGE) return null;
   const t0 = stamped[0].t, mid = t0 + (stamped[stamped.length - 1].t - t0) / 2;
   const eff = (part) => {
-    const v = mean6(part.map((r) => r.v)), h = mean6(part.map((r) => r.hr));
+    const v = mean7(part.map((r) => r.v)), h = mean7(part.map((r) => r.hr));
     return v !== null && h !== null && v > 0 ? v / h : null;
   };
   const h1 = good.filter((r) => r.t < mid), h2 = good.filter((r) => r.t >= mid);
-  if ([h1, h2].some((p) => (mean6(p.map((r) => r.v)) ?? 0) < MIN_DECOUPLING_SPEED)) return null;
+  if ([h1, h2].some((p) => (mean7(p.map((r) => r.v)) ?? 0) < MIN_DECOUPLING_SPEED)) return null;
   const a = eff(h1), b = eff(h2);
   return a === null || b === null ? null : (a / b - 1) * 100;
 }
-function runOf(m, s, treadmill, timerS) {
-  const recs = m?.recordMesgs ?? [];
+function runOf(m2, s, treadmill, timerS) {
+  const recs = m2?.recordMesgs ?? [];
   const whole = runForm(s);
   const rec = {
     cadenceSpm: whole.cadenceSpm ?? recordMean(recs, (r) => stepsPerMin(r.cadence, r.fractionalCadence)),
@@ -61098,7 +61371,7 @@ function runOf(m, s, treadmill, timerS) {
     verticalOscillationMm: whole.verticalOscillationMm ?? recordMean(recs, (r) => positive(r.verticalOscillation)),
     verticalRatioPct: whole.verticalRatioPct ?? recordMean(recs, (r) => positive(r.verticalRatio))
   };
-  const laps = (m?.lapMesgs ?? []).slice(0, MAX_LAPS).map((l, i) => {
+  const laps = (m2?.lapMesgs ?? []).slice(0, MAX_LAPS).map((l, i) => {
     const f = runForm(l);
     return {
       n: i + 1,
@@ -61114,13 +61387,13 @@ function runOf(m, s, treadmill, timerS) {
       verticalOscillationMm: f.verticalOscillationMm
     };
   });
-  const block = { treadmill, paceSPerKm: paceOf(speedOf(s)), ...rec, laps, hrRiseForSamePacePct: treadmill ? null : hrRiseForSamePacePct(m, timerS) };
+  const block = { treadmill, paceSPerKm: paceOf(speedOf(s)), ...rec, laps, hrRiseForSamePacePct: treadmill ? null : hrRiseForSamePacePct(m2, timerS) };
   return { block, notes: treadmill ? [NOTES2.treadmill] : [] };
 }
-function rideOf(m, s) {
+function rideOf(m2, s) {
   const ride = (x) => ({ speedKmh: scale2(speedOf(x), 3.6), avgHr: num3(x?.avgHeartRate), cadenceRpm: positive(x?.avgCadence), powerW: positive(x?.avgPower) });
   const whole = ride(s);
-  const laps = (m?.lapMesgs ?? []).slice(0, MAX_LAPS).map((l, i) => {
+  const laps = (m2?.lapMesgs ?? []).slice(0, MAX_LAPS).map((l, i) => {
     const r = ride(l);
     return { n: i + 1, distanceKm: scale2(num3(l.totalDistance), 1e-3), timerS: num3(l.totalTimerTime), speedKmh: r.speedKmh, avgHr: r.avgHr, cadenceRpm: r.cadenceRpm, powerW: r.powerW };
   });
@@ -61129,8 +61402,8 @@ function rideOf(m, s) {
 function remoteIdOf(a, x) {
   const stored = a.meta(`remote_of:${x.id}`) ?? a.metaWithPrefix("remote:").find(([, id]) => id === x.id)?.[0].slice("remote:".length);
   if (stored) return stored;
-  const m = x.source === "garmin_api" ? /^(\d+)\.fit$/.exec(basename3(x.rawPath)) : null;
-  return m ? m[1] : null;
+  const m2 = x.source === "garmin_api" ? /^(\d+)\.fit$/.exec(basename3(x.rawPath)) : null;
+  return m2 ? m2[1] : null;
 }
 function activityDetail(a, r, id) {
   const x = a.activities({}).find((y) => y.id === id && !y.deletedAt);
@@ -61138,8 +61411,8 @@ function activityDetail(a, r, id) {
   const zone = zoneOf(r);
   const swim = x.sport === "swim_pool" || x.sport === "swim_open";
   const off = x.sport === "swim_open" && r.swimFact(x.id)?.watchWorn === false;
-  const m = readActivityFile(x.rawPath);
-  const s = m?.sessionMesgs?.[0];
+  const m2 = readActivityFile(x.rawPath);
+  const s = m2?.sessionMesgs?.[0];
   const notes = [];
   const out = {
     id: x.id,
@@ -61155,9 +61428,9 @@ function activityDetail(a, r, id) {
     avgHr: off ? null : x.avgHr,
     maxHr: off ? null : num3(s?.maxHeartRate),
     trainingEffect: off ? null : trainingEffectOf(s),
-    zones: off ? { hr: null, power: null } : zonesOf(m)
+    zones: off ? { hr: null, power: null } : zonesOf(m2)
   };
-  if (m === null) {
+  if (m2 === null) {
     notes.push(NOTES2.none);
     if (swim) notes.push(NOTES2.swim);
     return round2({ ...out, detail: "none", notes });
@@ -61167,73 +61440,23 @@ function activityDetail(a, r, id) {
     return round2({ ...out, detail: "ok", notes });
   }
   const remote = remoteIdOf(a, x);
-  const strength = strengthOf(m, connectOf(remote ? a.meta(`exsum:${remote}`) : null));
+  const strength = strengthOf(m2, connectOf(remote ? a.meta(`exsum:${remote}`) : null));
   if (strength) {
     out.strength = strength.block;
     notes.push(...strength.notes);
   } else if (x.sport === "run") {
-    const run = runOf(m, s, /treadmill|indoor/i.test(x.rawSport), x.timerS);
+    const run = runOf(m2, s, /treadmill|indoor/i.test(x.rawSport), x.timerS);
     out.run = run.block;
     notes.push(...run.notes);
   } else if (x.sport === "ride") {
-    const ride = rideOf(m, s);
+    const ride = rideOf(m2, s);
     out.ride = ride.block;
     notes.push(...ride.notes);
-  } else if ((m.lapMesgs ?? []).length > 0) {
-    out.laps = plainLaps(m);
-    if (m.lapMesgs.length > MAX_LAPS) notes.push(NOTES2.lapsCut);
+  } else if ((m2.lapMesgs ?? []).length > 0) {
+    out.laps = plainLaps(m2);
+    if (m2.lapMesgs.length > MAX_LAPS) notes.push(NOTES2.lapsCut);
   }
   return round2({ ...out, detail: "ok", notes });
-}
-
-// src/openwater.ts
-var OW_SUMMARY_VERSION = 1;
-var NO_FILE = { quality: "no_records", wristTempC: null, minTempC: null, movingPace100S: null, strokeRate: null, stops: null, stopS: null, rateStatus: null };
-function owSummaryOf(a, x) {
-  const hit = a.owSummary(x.id, OW_SUMMARY_VERSION);
-  if (hit) return hit;
-  const file = readOpenWaterFile(x.rawPath);
-  if (!file) return NO_FILE;
-  const ow = openWaterReview(file.samples);
-  const s = {
-    quality: ow.quality,
-    wristTempC: ow.water?.tempC ?? file.watch?.waterTempC ?? null,
-    minTempC: ow.water?.minTempC ?? null,
-    movingPace100S: ow.movingPace100S,
-    strokeRate: ow.strokeRate,
-    stops: ow.stops?.count ?? null,
-    stopS: ow.stops?.totalS ?? null,
-    rateStatus: ow.thirds?.rateStatus ?? null
-  };
-  a.saveOwSummary(x.id, OW_SUMMARY_VERSION, s);
-  return s;
-}
-function owRows(a, r) {
-  const zone = zoneOf(r), facts = r.swimFacts();
-  return a.activities({}).filter((x) => !x.deletedAt && x.sport === "swim_open").sort((p, q) => q.startUtc.localeCompare(p.startUtc)).map((x) => owRow(x, owSummaryOf(a, x), facts.get(x.id) ?? null, zone));
-}
-function openWaterHistory(a, r, now, weeks) {
-  const today = localDay2(now.toISOString(), null, zoneOf(r)), from = addDays(today, -7 * weeks);
-  const rows = owRows(a, r).filter((x) => x.day >= from);
-  const counted = rows.filter((x) => x.counted);
-  const kms = counted.map((x) => x.km).filter((v) => v !== null);
-  const cold = counted.filter((x) => x.waterTempC !== null).reduce((m, x) => m === null || x.waterTempC < m.waterTempC ? x : m, null);
-  const summary = {
-    swims: counted.length,
-    unconfirmed: rows.length - counted.length,
-    totalKm: kms.reduce((s, v) => s + v, 0),
-    longestS: counted.reduce((m, x) => Math.max(m, x.timerS), 0) || null,
-    longestKm: kms.length ? Math.max(...kms) : null,
-    coldestC: cold?.waterTempC ?? null,
-    coldestDay: cold?.day ?? null,
-    coldestSource: cold?.tempSource ?? null
-  };
-  const byTemp = [...BANDS.map((b) => b.band), "unknown"].flatMap((band) => {
-    const g2 = counted.filter((x) => bandOf(x.waterTempC) === band);
-    return g2.length === 0 ? [] : [{ band, swims: g2.length, totalS: g2.reduce((s, x) => s + x.timerS, 0), longestS: Math.max(...g2.map((x) => x.timerS)) }];
-  });
-  const notes = [...rows.some((x) => x.tempSource === "watch") ? [NOTES.waterTemp] : [], NOTES.openWaterPace, ...summary.unconfirmed > 0 ? [NOTES.unconfirmed] : []];
-  return round2({ weeks, swims: rows, summary, byTemp, notes });
 }
 
 // src/metrics/cold.ts
@@ -61245,9 +61468,9 @@ var ASK_OLD_MIN_S = 4 * 3600;
 var ASK_RECENT_DAYS = 365;
 var NAMES = [...BANDS.map((b) => b.band), "unknown"];
 var SOURCES = ["thermometer", "official", "reported", "watch", "unknown"];
-var longest = (g2) => g2.reduce((m, x) => m === null || x.timerS > m.timerS ? x : m, null);
-function coldRecord(rows, today, targetC) {
-  const swum = rows.filter((x) => x.counted), since = (x) => Math.max(0, daysBetween(x.day, today));
+var longest = (g2) => g2.reduce((m2, x) => m2 === null || x.timerS > m2.timerS ? x : m2, null);
+function coldRecord(rows, today2, targetC) {
+  const swum = rows.filter((x) => x.counted), since = (x) => Math.max(0, daysBetween(x.day, today2));
   const inWindow = (g2, days) => days === "all" ? g2 : g2.filter((x) => since(x) < days);
   const windows = [...COLD_WINDOWS, "all"].map((days) => {
     const w = inWindow(swum, days);
@@ -61278,7 +61501,7 @@ function coldRecord(rows, today, targetC) {
       daysSince: last ? since(last) : null
     };
   })();
-  const thisWeek = weekStart(today);
+  const thisWeek = weekStart(today2);
   const weeks = Array.from({ length: COLD_WEEKS }, (_, k) => addDays(thisWeek, -7 * (COLD_WEEKS - 1 - k))).map((start) => {
     const inWeek = swum.filter((x) => weekStart(x.day) === start);
     return { start, hours: Object.fromEntries(NAMES.map((band) => [band, inWeek.filter((x) => bandOf(x.waterTempC) === band).reduce((s, x) => s + x.timerS / 3600, 0)])) };
@@ -61290,7 +61513,7 @@ function coldRecord(rows, today, targetC) {
     const why = unconfirmed && (recent || x.timerS >= ASK_OLD_MIN_S) ? "watch_unconfirmed" : !unconfirmed && recent && x.waterTempC === null && x.timerS >= ASK_MIN_S ? "temperature_unknown" : null;
     return why ? [{ id: x.id, day: x.day, km: x.km, timerS: x.timerS, why, recent }] : [];
   }).sort((p, q) => Number(q.recent) - Number(p.recent) || q.timerS - p.timerS).slice(0, MAX_ASK).map(({ recent: _r, ...x }) => x);
-  return { today, windows, bands, target, weeks, sources, ask };
+  return { today: today2, windows, bands, target, weeks, sources, ask };
 }
 
 // src/cold.ts
@@ -61305,6 +61528,599 @@ function coldExposure(a, r, now, atOrBelowC) {
   const stored = r.setting("cold_target_c"), target = atOrBelowC ?? (stored === null || Number.isNaN(Number(stored)) ? null : Number(stored));
   const rec = coldRecord(owRows(a, r), localDay2(now.toISOString(), null, zoneOf(r)), target);
   return round2({ ...rec, notes: [COLD_NOTES.record, COLD_NOTES.evidence, COLD_NOTES.comfort, COLD_NOTES.limits, ...rec.sources["watch"] > 0 ? [NOTES.waterTemp] : []] });
+}
+
+// src/health/markers.ts
+var m = (key2, name, group2, unit, plausible, aliases, conv) => ({
+  key: key2,
+  name,
+  group: group2,
+  unit,
+  plausible,
+  aliases,
+  perProtocol: group2 === "exercise test" || void 0,
+  conv: conv && Object.fromEntries(Object.entries(conv).map(([u, c]) => [u, typeof c === "number" ? { k: c } : c]))
+});
+var MARKERS = [
+  m("hemoglobin", "Hemoglobin", "blood count", "g/dl", [3, 25], ["hb", "hgb", "haemoglobin"], { "g/l": 0.1 }),
+  m("hematocrit", "Hematocrit", "blood count", "%", [10, 75], ["hct", "haematocrit", "pcv"], { "l/l": 100 }),
+  m("rbc", "Red blood cells", "blood count", "m/ul", [1, 10], ["red blood cells", "red cells", "erythrocytes"]),
+  m("mcv", "MCV (red cell size)", "blood count", "fl", [40, 150], []),
+  m("mch", "MCH", "blood count", "pg", [10, 60], []),
+  m("mchc", "MCHC", "blood count", "g/dl", [20, 45], [], { "g/l": 0.1 }),
+  m("rdw", "RDW", "blood count", "%", [5, 40], ["rdw-cv"]),
+  m("wbc", "White blood cells", "blood count", "k/ul", [0.1, 200], ["white blood cells", "leukocytes", "white cells"]),
+  m("neutrophils", "Neutrophils", "blood count", "k/ul", void 0, ["neut", "neutrophils abs"]),
+  m("lymphocytes", "Lymphocytes", "blood count", "k/ul", void 0, ["lymph", "lymphocytes abs"]),
+  m("platelets", "Platelets", "blood count", "k/ul", [5, 2e3], ["plt", "thrombocytes"]),
+  m("ferritin", "Ferritin", "iron", "ug/l", [0.5, 1e4], [], { "ng/ml": 1 }),
+  m("iron", "Iron", "iron", "ug/dl", [1, 600], ["fe", "serum iron"], { "umol/l": 1 / 0.1791 }),
+  m("transferrin", "Transferrin", "iron", "mg/dl", [50, 700], [], { "g/l": 100 }),
+  m("transferrin_saturation", "Transferrin saturation", "iron", "%", [0, 100], ["tsat", "iron saturation", "transferrin sat"]),
+  m("tibc", "Iron-binding capacity", "iron", "ug/dl", [50, 900], ["total iron binding capacity"], { "umol/l": 1 / 0.1791 }),
+  m("vitamin_d", "Vitamin D (25-OH)", "vitamins", "ng/ml", [1, 300], ["vitamin d", "vit d", "vitamin d 25-oh", "vitamin d 25 oh", "25(oh)d", "25-oh vit d", "25-oh vitamin d", "25-oh-d", "vitamin d (25-oh)", "25-hydroxyvitamin d"], { "nmol/l": 1 / 2.496 }),
+  m("vitamin_b12", "Vitamin B12", "vitamins", "pg/ml", [30, 1e4], ["b12", "vit b12", "cobalamin"], { "pmol/l": 1 / 0.7378, "ng/l": 1 }),
+  m("folate", "Folate", "vitamins", "ng/ml", [0.2, 100], ["folic acid"], { "nmol/l": 1 / 2.266, "ug/l": 1 }),
+  m("glucose", "Glucose", "sugar", "mg/dl", [20, 1e3], ["blood glucose", "fasting glucose"], { "mmol/l": 18.016 }),
+  m("hba1c", "HbA1c (long-term sugar)", "sugar", "%", [2, 20], ["a1c", "hemoglobin a1c", "haemoglobin a1c", "glycated hemoglobin"], { "mmol/mol": { k: 0.09148, b: 2.152 } }),
+  m("insulin", "Insulin", "sugar", "uiu/ml", [0.1, 1e3], [], { "mu/l": 1 }),
+  m("cholesterol_total", "Total cholesterol", "fats", "mg/dl", [30, 1e3], ["cholesterol", "total cholesterol"], { "mmol/l": 38.67 }),
+  m("ldl", "LDL cholesterol", "fats", "mg/dl", [1, 800], ["ldl cholesterol", "ldl-c", "ldl-cholesterol", "ldl calc", "ldl direct"], { "mmol/l": 38.67 }),
+  m("hdl", "HDL cholesterol", "fats", "mg/dl", [3, 250], ["hdl cholesterol", "hdl-c", "hdl-cholesterol"], { "mmol/l": 38.67 }),
+  m("non_hdl", "Non-HDL cholesterol", "fats", "mg/dl", [5, 900], ["non-hdl", "non hdl", "non-hdl cholesterol"], { "mmol/l": 38.67 }),
+  m("triglycerides", "Triglycerides", "fats", "mg/dl", [10, 1e4], ["tg", "trig"], { "mmol/l": 88.57 }),
+  m("apob", "ApoB", "fats", "mg/dl", [5, 400], ["apolipoprotein b", "apo b"], { "g/l": 100 }),
+  // No conversion: the size of Lp(a) particles differs, so mg/dL and nmol/L have no fixed factor.
+  m("lpa", "Lp(a)", "fats", "nmol/l", [0, 1e3], ["lp(a)", "lipoprotein (a)", "lipoprotein(a)", "lipoprotein a"]),
+  m("creatinine", "Creatinine", "kidney", "mg/dl", [0.1, 20], ["creat"], { "umol/l": 1 / 88.4 }),
+  m("egfr", "eGFR (kidney filter rate)", "kidney", "ml/min/1.73m2", [1, 200], ["gfr", "estimated gfr"], { "ml/min": 1 }),
+  // Urea and BUN are different numbers for the same thing, so each has its own key.
+  m("urea", "Urea", "kidney", "mg/dl", [2, 500], [], { "mmol/l": 6.006 }),
+  m("bun", "BUN (urea nitrogen)", "kidney", "mg/dl", [1, 250], ["urea nitrogen", "blood urea nitrogen"], { "mmol/l": 2.801 }),
+  m("uric_acid", "Uric acid", "kidney", "mg/dl", [0.5, 25], ["urate"], { "umol/l": 1 / 59.48 }),
+  m("sodium", "Sodium", "minerals", "mmol/l", [100, 180], ["na"], { "meq/l": 1 }),
+  m("potassium", "Potassium", "minerals", "mmol/l", [1.5, 10], ["k"], { "meq/l": 1 }),
+  m("calcium", "Calcium", "minerals", "mg/dl", [4, 20], ["ca", "total calcium"], { "mmol/l": 4.008 }),
+  m("magnesium", "Magnesium", "minerals", "mg/dl", [0.4, 10], ["mg"], { "mmol/l": 2.431 }),
+  m("phosphate", "Phosphate", "minerals", "mg/dl", [0.5, 15], ["phosphorus", "phos"], { "mmol/l": 3.097 }),
+  m("alt", "ALT", "liver", "u/l", [1, 2e4], ["sgpt", "alt (gpt)", "gpt", "gpt (alt)", "alt (sgpt)"]),
+  m("ast", "AST", "liver", "u/l", [1, 2e4], ["sgot", "ast (got)", "got", "got (ast)", "ast (sgot)"]),
+  m("alp", "Alkaline phosphatase", "liver", "u/l", [1, 5e3], ["alkaline phosphatase", "alk phos"]),
+  m("ggt", "GGT", "liver", "u/l", [1, 5e3], ["gamma gt", "gamma-gt"]),
+  m("bilirubin_total", "Total bilirubin", "liver", "mg/dl", [0.05, 60], ["bilirubin", "total bilirubin", "bilirubin total"], { "umol/l": 1 / 17.104 }),
+  m("albumin", "Albumin", "liver", "g/dl", [0.5, 8], [], { "g/l": 0.1 }),
+  m("protein_total", "Total protein", "liver", "g/dl", [2, 15], ["total protein", "protein total"], { "g/l": 0.1 }),
+  m("ck", "CK (muscle enzyme)", "muscle", "u/l", [5, 5e5], ["cpk", "creatine kinase", "ck total"]),
+  m("ldh", "LDH", "muscle", "u/l", [20, 2e4], ["lactate dehydrogenase"]),
+  m("crp", "CRP", "inflammation", "mg/l", [0, 600], ["c-reactive protein", "hs-crp", "hscrp", "crp hs"], { "mg/dl": 10 }),
+  m("esr", "ESR", "inflammation", "mm/h", [0, 200], ["sed rate", "sedimentation rate"], { "mm/hr": 1 }),
+  m("tsh", "TSH", "hormones", "miu/l", [1e-3, 200], ["thyroid stimulating hormone"], { "uiu/ml": 1, "mu/l": 1 }),
+  m("free_t4", "Free T4", "hormones", "ng/dl", [0.05, 15], ["ft4", "t4 free", "t4-free"], { "pmol/l": 1 / 12.87 }),
+  m("free_t3", "Free T3", "hormones", "pg/ml", [0.3, 40], ["ft3", "t3 free", "t3-free"], { "pmol/l": 0.651 }),
+  m("testosterone_total", "Total testosterone", "hormones", "ng/dl", [1, 5e3], ["testosterone", "total testosterone", "testosterone total"], { "nmol/l": 28.84, "ng/ml": 100 }),
+  m("cortisol", "Cortisol", "hormones", "ug/dl", [0.1, 150], ["cortisol am"], { "nmol/l": 1 / 27.59 }),
+  m("max_hr", "Maximum heart rate in the test", "exercise test", "bpm", [60, 240], ["max hr", "maximal heart rate", "maximum heart rate", "peak hr", "peak heart rate"], { "/min": 1 }),
+  m("max_hr_pct", "Maximum heart rate, % of predicted", "exercise test", "%", [30, 160], ["% of mphr", "%mphr", "% predicted max hr"]),
+  m("exercise_time_s", "Exercise time", "exercise test", "s", [10, 7200], ["exercise time", "test duration"], { min: 60 }),
+  m("peak_mets", "Peak METs (effort against rest)", "exercise test", "mets", [1, 30], ["mets", "max mets", "peak mets"], { met: 1 }),
+  m("vo2max_measured", "VO2 max, measured with a mask", "exercise test", "ml/kg/min", [8, 100], ["vo2max measured", "vo2peak measured"]),
+  m("vo2max_estimated", "VO2 max, estimated", "exercise test", "ml/kg/min", [8, 100], ["vo2max estimated", "estimated vo2max"]),
+  m("peak_power", "Peak power", "exercise test", "w", [10, 2500], ["peak power", "max power", "max watts", "peak watts"]),
+  m("peak_power_kg", "Peak power for each kg", "exercise test", "w/kg", [0.2, 30], ["peak power/kg", "watts/kg"]),
+  m("peak_speed", "Peak speed", "exercise test", "km/h", [1, 45], ["max speed", "peak speed"], { "m/s": 3.6, mph: 1.60934 }),
+  m("lt1_hr", "Heart rate at the first threshold", "exercise test", "bpm", [50, 230], ["lt1 hr", "vt1 hr", "aerobic threshold hr"]),
+  m("lt2_hr", "Heart rate at the second threshold", "exercise test", "bpm", [50, 230], ["lt2 hr", "vt2 hr", "anaerobic threshold hr"]),
+  m("lt1_power", "Power at the first threshold", "exercise test", "w", [10, 1e3], ["lt1 power", "vt1 power"]),
+  m("lt2_power", "Power at the second threshold", "exercise test", "w", [10, 1e3], ["lt2 power", "vt2 power"]),
+  m("peak_lactate", "Peak lactate", "exercise test", "mmol/l", [0.3, 35], ["max lactate", "peak lactate"]),
+  m("max_sbp", "Highest upper blood pressure in the test", "exercise test", "mmhg", [60, 320], ["max sbp", "peak sbp"]),
+  m("max_dbp", "Highest lower blood pressure in the test", "exercise test", "mmhg", [20, 200], ["max dbp", "peak dbp"]),
+  m("rest_hr_exam", "Resting heart rate at the exam", "heart at rest", "bpm", [25, 160], ["resting hr", "resting heart rate", "rest hr"], { "/min": 1 }),
+  m("rest_sbp", "Resting upper blood pressure", "heart at rest", "mmhg", [50, 280], ["resting sbp", "sbp", "systolic"]),
+  m("rest_dbp", "Resting lower blood pressure", "heart at rest", "mmhg", [20, 180], ["resting dbp", "dbp", "diastolic"]),
+  m("weight", "Weight", "body", "kg", [25, 350], ["body weight"], { lb: 0.45359, lbs: 0.45359 }),
+  m("height", "Height", "body", "cm", [100, 250], [], { m: 100 }),
+  m("bmi", "BMI", "body", "kg/m2", [10, 80], ["body mass index"]),
+  // Each method gives its own number for the same body, so each has its own key. With no method the value stands alone.
+  { ...m("body_fat", "Body fat, method not known", "body", "%", [2, 70], ["body fat", "fat %", "% fat", "body fat %"]), alone: true },
+  m("body_fat_skinfold", "Body fat, skinfolds", "body", "%", [2, 70], ["body fat skinfold", "body fat skinfolds"]),
+  m("body_fat_dexa", "Body fat, DXA scan", "body", "%", [2, 70], ["body fat dexa", "body fat dxa"]),
+  m("body_fat_scale", "Body fat, scale (BIA)", "body", "%", [2, 70], ["body fat scale", "body fat bia"]),
+  m("fvc", "FVC (full breath out)", "lungs", "l", [0.3, 12], []),
+  m("fev1", "FEV1 (breath out in 1 s)", "lungs", "l", [0.2, 10], []),
+  m("fev1_fvc", "FEV1/FVC", "lungs", "%", [15, 100], ["fev1/fvc", "fev1/fvc%", "fev1/fvc %"]),
+  m("pef", "Peak flow", "lungs", "l/s", [0.5, 25], ["peak flow"], { "l/min": 1 / 60 })
+];
+var norm = (s) => s.normalize("NFKC").toLowerCase().replace(/[\s_]+/g, " ").replace(/[:;,.]+$/, "").trim();
+var BY_NAME = /* @__PURE__ */ new Map();
+for (const k of MARKERS) for (const n of [k.key, k.name, ...k.aliases]) {
+  const had = BY_NAME.get(norm(n));
+  if (had && had !== k) throw new Error(`Two markers share the name "${n}"`);
+  BY_NAME.set(norm(n), k);
+}
+var PLAIN = /* @__PURE__ */ new Set(["serum", "plasma", "blood", "total", "fasting", "venous", "ckd-epi", "mdrd", "s", "p", "b"]);
+function findMarker(name) {
+  const whole = BY_NAME.get(norm(name));
+  if (whole) return whole;
+  const p = /^(.+?)\s*(?:\(([^()]+)\)|,\s*(.+))$/.exec(name.trim());
+  if (!p) return null;
+  const add = p[2] ?? p[3], main = BY_NAME.get(norm(p[1])) ?? null, other = BY_NAME.get(norm(add)) ?? null;
+  if (main && (other === main || !other && PLAIN.has(norm(add)))) return main;
+  return null;
+}
+function normUnit(unit) {
+  const u = unit.normalize("NFKC").toLowerCase().replace(/\s+/g, "").replace(/[μµ]/g, "u").replace(/mcg/g, "ug").replace(/micl|mcl|mm3|cmm/g, "ul").replace(/micromol/g, "umol").replace(/²/g, "2").replace(/\^/g, "").replace(/\*/g, "").replace(/^x/, "");
+  if (["k/ul", "103/ul", "10e3/ul", "109/l", "10e9/l", "thou/ul"].includes(u)) return "k/ul";
+  if (["m/ul", "106/ul", "10e6/ul", "1012/l", "10e12/l", "mil/ul"].includes(u)) return "m/ul";
+  if (u === "iu/l") return "u/l";
+  if (u === "watt" || u === "watts") return "w";
+  if (u === "sec" || u === "seconds") return "s";
+  if (u === "minutes") return "min";
+  if (u === "ml/min/1.73m" || u === "ml/min/1.73") return "ml/min/1.73m2";
+  return u;
+}
+function toBase(k, value, unit) {
+  const u = normUnit(unit);
+  if (u === normUnit(k.unit)) return value;
+  const c = k.conv?.[u];
+  return c ? value * c.k + (c.b ?? 0) : null;
+}
+function fromBase(k, base, unit) {
+  const u = normUnit(unit);
+  if (u === normUnit(k.unit)) return base;
+  const c = k.conv?.[u];
+  return c ? (base - (c.b ?? 0)) / c.k : null;
+}
+
+// src/health/health.ts
+var HEALTH_NOTE = `Health reports: this is not a diagnosis. Quote the doctor's words and never overrule, explain away or clear them. A value outside the printed range, or a finding that worries the athlete, goes to their doctor. Never advise a medicine, a supplement dose or a change of either. A heart, breathing or fainting finding with status "open" blocks every hard, cold or long open-water session: the athlete asks their doctor first. With "discussed", stay inside the limits in doctorSaid. Treadmill and bike numbers do not transfer to swimming.`;
+var HEALTH_NOTES = {
+  range: 'position compares a value with the range printed on that report. The coach has no norms of its own. "Within" does not mean healthy.',
+  trend: "A change between two reports also holds the normal variation of the body and of the lab. Another lab, another time of day, food, illness or hard training can explain it.",
+  training: "trainingBefore lists the sessions of the 7 days before the blood test and of the day itself. For a sameDay session, ask if it was before or after the blood draw. Hard training can raise muscle and liver enzymes, creatinine and inflammation values for days; the muscle enzyme CK can peak 2 to 6 days after the session. Tell the doctor about the training; never use it to explain a result away.",
+  noTraining: "The activity history does not cover the days before this blood test, so the training before it is unknown. Ask the athlete.",
+  test: "Exercise tests are compared only when the mode and the protocol are the same. Medicine and effort must be the same too: ask the athlete.",
+  recovery: "hrRecovery depends on how the athlete recovered (walking, sitting or lying). Compare it only with tests that ended in the same way.",
+  noMethod: "This test has no mode or no protocol, so its exercise values are in no trend. Ask the athlete and save both.",
+  otherMethod: "An earlier test of the same mode has another protocol name, so the two are not compared. When it is the same protocol, ask the athlete, then write method in the same way with update_health_report.",
+  noStepMatch: "The earlier test of this protocol has no step with the same time and the same speed, grade or watts, so the steps are not compared.",
+  noRecoveryRow: "No recovery row is at 1 or 2 minutes after the end of the exercise, so hrRecovery is empty. Never work it out from another row.",
+  needsDoctor: "needs_doctor lists the rows that are outside the printed range or that the report marks. Name each one to the athlete and point to their doctor.",
+  draft: "This is a draft. Show every value to the athlete next to the report. Correct it with update_health_report. Confirm only after the athlete says that the values are right."
+};
+var KINDS = ["bloodwork", "exercise_test", "medical_exam", "other"];
+var MODE_KINDS = /* @__PURE__ */ new Set(["exercise_test", "medical_exam"]);
+function refuseIdentity(text, what) {
+  if (text && (/\d{7,}/.test(text) || /\S+@\S+\.\S+/.test(text))) throw new Error(`${what} holds a long number or an email address. Leave out names, ID numbers, phone numbers and addresses`);
+}
+function checkDay(day2, today2) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day2) || Number.isNaN(Date.parse(`${day2}T00:00:00Z`)) || addDays(day2, 0) !== day2) throw new Error(`Bad day "${day2}": write a real date as YYYY-MM-DD`);
+  if (day2 > today2) throw new Error(`Bad day "${day2}": it is in the future (today is ${today2})`);
+}
+var clean = (s) => s?.trim() || null;
+var decimals = (x) => String(x).split(".")[1]?.length ?? 0;
+var today = (r, now) => localDay2(now.toISOString(), null, zoneOf(r));
+function toResult(x) {
+  const label = x.label.trim();
+  if (!label) throw new Error("A result needs the label that is printed on the report");
+  for (const t of [label, x.text, x.flag]) refuseIdentity(t, `The result "${label}"`);
+  if (x.value === void 0 === (clean(x.text) === null)) throw new Error(`The result "${label}" needs exactly one of value (a number) or text`);
+  if (x.value !== void 0 && !Number.isFinite(x.value)) throw new Error(`The result "${label}" has a bad number`);
+  if (x.comparator && x.value === void 0) throw new Error(`The result "${label}" has a comparator and no value`);
+  if (x.ref_low !== void 0 && x.ref_high !== void 0 && x.ref_low > x.ref_high) throw new Error(`The range of "${label}" is reversed`);
+  if (x.marker && !findMarker(x.marker)) throw new Error(`Unknown marker "${x.marker}" for "${label}". Leave marker out, or use one of: ${MARKERS.map((k) => k.key).join(", ")}`);
+  const known2 = findMarker(x.marker ?? label);
+  return {
+    label,
+    key: known2?.key ?? `other:${label.toLowerCase().replace(/\s+/g, " ")}`,
+    value: x.value ?? null,
+    text: clean(x.text),
+    comparator: x.comparator ?? null,
+    unit: clean(x.unit),
+    refLow: x.ref_low ?? null,
+    refHigh: x.ref_high ?? null,
+    flag: clean(x.flag)
+  };
+}
+function toResults(xs2) {
+  const bad = [], out = [];
+  for (const x of xs2) try {
+    out.push(toResult(x));
+  } catch (e) {
+    bad.push(e.message);
+  }
+  if (bad.length) throw new Error(bad.join(". "));
+  return out;
+}
+function atOf(x) {
+  if (x.at === void 0) return x.at_s ?? null;
+  const t = /^(\d{1,3}):([0-5]\d)$/.exec(x.at.trim());
+  if (!t) throw new Error(`Bad step time "${x.at}": write it as m:ss`);
+  return Number(t[1]) * 60 + Number(t[2]);
+}
+var toStage = (x) => ({
+  phase: x.phase,
+  atS: atOf(x),
+  hr: x.hr ?? null,
+  sbp: x.sbp ?? null,
+  dbp: x.dbp ?? null,
+  speedKmh: x.speed_kmh ?? (x.speed_mph === void 0 ? null : Math.round(x.speed_mph * 160.934) / 100),
+  gradePct: x.grade_pct ?? null,
+  watts: x.watts ?? null,
+  mets: x.mets ?? null,
+  lactate: x.lactate ?? null,
+  vo2: x.vo2 ?? null
+});
+function toFindings(xs2, firstId) {
+  return xs2.map((x) => ({ text: x.text.trim(), area: x.area })).filter((x) => x.text).map(({ text, area }, i) => {
+    refuseIdentity(text, "A finding");
+    return { id: firstId + i, text, area, status: "open", doctorSaid: null, statusDay: null };
+  });
+}
+var markerOf = (x) => x.key.startsWith("other:") ? null : findMarker(x.key);
+function position2(x) {
+  const { value: v, refLow: lo, refHigh: hi, comparator: c } = x;
+  if (v === null || lo === null && hi === null) return null;
+  if (c === "<") return lo !== null ? v <= lo ? "below" : null : v <= hi ? "within" : null;
+  if (c === ">") return hi !== null ? v >= hi ? "above" : null : v >= lo ? "within" : null;
+  return lo !== null && v < lo ? "below" : hi !== null && v > hi ? "above" : "within";
+}
+var printedPosition = (flag) => {
+  const f = flag?.replace(/[*!\s]/g, "") ?? "";
+  return /^(h+|high|↑+)$/i.test(f) ? "above" : /^(l+|low|↓+)$/i.test(f) ? "below" : null;
+};
+var isMarked = (flag) => flag !== null && !/^(n|normal|ok|negative|neg|within|-)$/i.test(flag.trim());
+var needsDoctor = (x) => isMarked(x.flag) || position2(x) === "below" || position2(x) === "above";
+var num4 = (v, unit, c = null) => `${c ?? ""}${v}${unit ? ` ${unit}` : ""}`;
+var valueText = (x) => x.value === null ? x.text : num4(x.value, x.unit, x.comparator);
+var rangeText = (x) => x.refLow !== null && x.refHigh !== null ? `${x.refLow} to ${x.refHigh}` : x.refLow !== null ? `${x.refLow} or more` : x.refHigh !== null ? `${x.refHigh} or less` : null;
+function readingChecks(d) {
+  const out = [];
+  d.results.forEach((x, i) => {
+    const at = `row ${i + 1} (${x.label})`, k = markerOf(x);
+    if (x.value !== null && !x.unit && k && !["bmi"].includes(k.key)) out.push(`${at}: no unit. Read the unit on the report.`);
+    if (x.value !== null && x.unit && k) {
+      const base = toBase(k, x.value, x.unit);
+      if (base !== null && k.plausible && (base < k.plausible[0] || base > k.plausible[1])) out.push(`${at}: ${valueText(x)} is an unusual number. Read the value, the decimal point and the unit again.`);
+    }
+    const pos = position2(x), printed = printedPosition(x.flag);
+    if (printed && pos && printed !== pos) out.push(`${at}: the report marks "${x.flag}", but the value and the range do not agree with that. Read them again.`);
+    if (d.results.findIndex((y) => y.key === x.key && normUnit(y.unit ?? "") === normUnit(x.unit ?? "")) !== i) out.push(`${at}: this measurement is in the list twice. Keep one, or give them different labels.`);
+  });
+  const last = {};
+  d.stages.forEach((s, i) => {
+    const at = `step ${i + 1} (${s.phase})`;
+    if (s.hr !== null && (s.hr < 25 || s.hr > 240)) out.push(`${at}: heart rate ${s.hr} is an unusual number. Read it again.`);
+    if (s.sbp !== null && s.dbp !== null && s.sbp <= s.dbp) out.push(`${at}: the upper blood pressure is not above the lower one. Read them again.`);
+    if (s.atS !== null) {
+      if (last[s.phase] !== void 0 && s.atS <= last[s.phase]) out.push(`${at}: the time does not go up. Read it again.`);
+      last[s.phase] = s.atS;
+    }
+  });
+  const peak = d.results.find((x) => x.key === "max_hr")?.value ?? null;
+  const top = Math.max(0, ...d.stages.filter((s) => s.phase === "exercise").map((s) => s.hr ?? 0));
+  if (peak !== null && top > peak) out.push(`The step table has a heart rate of ${top}, above the maximum of ${peak}. Read both again.`);
+  if (MODE_KINDS.has(d.kind) && hasExercise(d) && !(d.mode && d.method)) out.push("The test mode (treadmill, bike) or the protocol (for example Bruce) is missing. Ask the athlete.");
+  return out;
+}
+var hasExercise = (d) => d.stages.some((s) => s.phase === "exercise") || d.results.some((x) => markerOf(x)?.perProtocol);
+var plainName = (s) => s.toLowerCase().replace(/\b(the|protocol|test|treadmill|bike)\b/g, " ").replace(/[^\p{L}\p{N}.%]+/gu, " ").trim();
+var protocolOf = (d) => d.mode && d.method ? `${d.mode.trim().toLowerCase()}|${plainName(d.method) || d.method.trim().toLowerCase()}` : null;
+function seriesOf(reports) {
+  const all = /* @__PURE__ */ new Map();
+  for (const d of [...reports].filter((x) => x.status === "confirmed").sort((p, q) => p.day.localeCompare(q.day) || p.id - q.id)) {
+    for (const x of d.results) {
+      if (x.value === null) continue;
+      const k = markerOf(x);
+      const bound = k ? !!k.perProtocol : d.kind === "exercise_test";
+      const protocol = bound ? protocolOf(d) : null;
+      const unit = k && x.unit && toBase(k, 1, x.unit) !== null ? "base" : normUnit(x.unit ?? "");
+      const id = [x.key, unit, k?.alone || bound && protocol === null ? `report ${d.id}` : protocol ?? ""].join("|");
+      const s = all.get(id) ?? { key: x.key, name: k?.name ?? x.label, group: k?.group ?? "other", protocol, points: [] };
+      if (s.points.at(-1)?.reportId === d.id) continue;
+      s.points.push({ reportId: d.id, day: d.day, place: d.place, x });
+      all.set(id, s);
+    }
+  }
+  return [...all.values()];
+}
+function changeOf(from, to) {
+  if (from.x.comparator || to.x.comparator) return null;
+  let before = from.x.value;
+  const unit = to.x.unit;
+  if (normUnit(from.x.unit ?? "") !== normUnit(unit ?? "")) {
+    const k = markerOf(to.x);
+    const base = k && from.x.unit ? toBase(k, before, from.x.unit) : null;
+    const conv = k && base !== null && unit ? fromBase(k, base, unit) : null;
+    if (conv === null) return null;
+    before = conv;
+  }
+  const same = before === from.x.value, raw = to.x.value - before;
+  const change = Number(raw.toFixed(Math.max(decimals(to.x.value), same ? decimals(before) : 0)));
+  return { change, changePct: before > 0 ? Math.round(raw / before * 100) : null, changeText: `${change > 0 ? "+" : ""}${num4(change, unit)} since ${from.day}` };
+}
+var pointOut = (p) => ({ reportId: p.reportId, day: p.day, place: p.place, value: p.x.value, unit: p.x.unit, valueText: valueText(p.x), rangeText: rangeText(p.x), position: position2(p.x) });
+function latestOut(s) {
+  const to = s.points.at(-1), from = s.points.at(-2);
+  return {
+    key: s.key,
+    name: s.name,
+    group: s.group,
+    ...s.protocol ? { protocol: s.protocol } : {},
+    ...pointOut(to),
+    ...needsDoctor(to.x) ? { needsDoctor: true } : {},
+    points: s.points.length,
+    ...from ? { previous: valueText(from.x), ...changeOf(from, to) ?? {}, ...from.place !== to.place ? { otherLab: true } : {} } : {}
+  };
+}
+function hrRecovery(d) {
+  const hrs = d.stages.filter((s) => s.phase === "exercise" && s.hr !== null).map((s) => s.hr);
+  const printed = d.results.find((x) => x.key === "max_hr" && x.value !== null && !x.comparator)?.value;
+  if (printed) hrs.push(printed);
+  if (hrs.length === 0) return [];
+  const from = Math.max(...hrs);
+  return [60, 120].flatMap((afterS) => {
+    const s = d.stages.find((y) => y.phase === "recovery" && y.hr !== null && y.atS !== null && Math.abs(y.atS - afterS) <= 5);
+    return s ? [{ afterS, from, to: s.hr, drop: from - s.hr }] : [];
+  });
+}
+var near = (a, b, by) => a === null || b === null ? a === b : Math.abs(a - b) <= by + 1e-9;
+function stepCompare(d, reports) {
+  const key2 = protocolOf(d);
+  if (key2 === null) return null;
+  const old = reports.filter((x) => x.status === "confirmed" && x.id !== d.id && x.day < d.day && protocolOf(x) === key2 && x.stages.some((s) => s.phase === "exercise" && s.hr !== null)).sort((p, q) => q.day.localeCompare(p.day) || q.id - p.id)[0];
+  if (!old) return null;
+  const steps = d.stages.filter((s) => s.phase === "exercise" && s.hr !== null && s.atS !== null).flatMap((s) => {
+    const o = old.stages.find((y) => y.phase === "exercise" && y.hr !== null && near(y.atS, s.atS, 5) && near(y.speedKmh, s.speedKmh, 0.1) && near(y.gradePct, s.gradePct, 0.5) && near(y.watts, s.watts, 2));
+    return o && (s.speedKmh !== null || s.watts !== null) ? [{ atS: s.atS, atSText: fmtDuration(s.atS), speedKmh: s.speedKmh, gradePct: s.gradePct, watts: s.watts, hr: s.hr, hrBefore: o.hr, change: s.hr - o.hr }] : [];
+  });
+  return { reportId: old.id, day: old.day, steps };
+}
+function trainingBefore(day2, a, r) {
+  const zone = zoneOf(r), from = addDays(day2, -7);
+  const acts = a.activities({}).filter((x) => !x.deletedAt).map((x) => ({ x, day: localDay2(x.startUtc, x.utcOffsetMin, zone) }));
+  const first2 = acts.reduce((m2, y) => m2 === null || y.day < m2 ? y.day : m2, null);
+  const newest = newestDataDay(acts.map((y) => y.x), a.wellness("0000-01-01", "9999-12-31"), zone);
+  if (first2 === null || newest === null || first2 > from || newest < day2) return null;
+  return acts.filter((y) => y.day >= from && y.day <= day2).sort((p, q) => p.x.startUtc.localeCompare(q.x.startUtc)).map((y) => ({ day: y.day, ...y.day === day2 ? { sameDay: true } : {}, type: activityType(y.x.sport, y.x.rawSport), timerSText: fmtDuration(y.x.timerS), load: y.x.load === null ? null : Math.round(y.x.load) }));
+}
+function reportView(d, a, r) {
+  const { results, stages, everConfirmed: _e, ...head } = d;
+  const checks = readingChecks(d);
+  const same = r.reports().filter((x) => x.id !== d.id && x.day === d.day && x.kind === d.kind).map((x) => x.id);
+  const before = d.kind === "bloodwork" ? trainingBefore(d.day, a, r) : void 0;
+  const recovery = hrRecovery(d);
+  const compare = stepCompare(d, r.reports());
+  const exercise = hasExercise(d);
+  const doctor = results.flatMap((x, i) => needsDoctor(x) ? [{ row: i + 1, label: x.label, valueText: valueText(x), rangeText: rangeText(x), ...x.flag ? { flag: x.flag } : {} }] : []);
+  const unknown2 = results.flatMap((x, i) => markerOf(x) ? [] : [{ row: i + 1, label: x.label }]);
+  const otherMethod = exercise && d.mode && d.method && !compare && r.reports().some((x) => x.id !== d.id && x.day < d.day && hasExercise(x) && x.method && x.mode?.trim().toLowerCase() === d.mode.trim().toLowerCase() && protocolOf(x) !== protocolOf(d));
+  return {
+    ...head,
+    results: results.map((x, i) => ({ row: i + 1, label: x.label, key: x.key, known: markerOf(x) !== null, valueText: valueText(x), rangeText: rangeText(x), position: position2(x), ...x.flag ? { flag: x.flag } : {} })),
+    ...stages.length ? { stages: stages.map((s, i) => ({ row: i + 1, ...Object.fromEntries(Object.entries(s).filter(([, v]) => v !== null)), ...s.atS !== null ? { atSText: fmtDuration(s.atS) } : {} })) } : {},
+    ...recovery.length ? { hrRecovery: recovery } : {},
+    ...compare?.steps.length ? { sameStepsBefore: compare } : {},
+    ...before !== void 0 ? { trainingBefore: before } : {},
+    ...doctor.length ? { needs_doctor: doctor } : {},
+    ...checks.length ? { read_again: checks } : {},
+    // Without a known marker a row has no unit conversion and joins only rows with the same label.
+    ...unknown2.length && d.status === "draft" ? { unknown_rows: { rows: unknown2, next: "When a row is one of known_markers under another name, set it with markers in update_health_report. Else leave it. Never force a match, for example free testosterone to testosterone_total.", known_markers: MARKERS.map((k) => k.key).join(", ") } } : {},
+    ...same.length ? { possible_duplicate_of: same } : {},
+    notes: [
+      ...d.status === "draft" ? [HEALTH_NOTES.draft] : [],
+      HEALTH_NOTES.range,
+      ...doctor.length ? [HEALTH_NOTES.needsDoctor] : [],
+      ...d.kind === "bloodwork" ? [before === null ? HEALTH_NOTES.noTraining : HEALTH_NOTES.training] : [],
+      ...exercise ? [HEALTH_NOTES.test] : [],
+      ...exercise && protocolOf(d) === null ? [HEALTH_NOTES.noMethod] : [],
+      ...recovery.length ? [HEALTH_NOTES.recovery] : stages.some((s) => s.phase === "recovery") ? [HEALTH_NOTES.noRecoveryRow] : [],
+      ...otherMethod ? [HEALTH_NOTES.otherMethod] : [],
+      ...compare && !compare.steps.length ? [HEALTH_NOTES.noStepMatch] : []
+    ]
+  };
+}
+function recordReport(x, a, r, now) {
+  if (!KINDS.includes(x.kind)) throw new Error(`Unknown kind "${x.kind}"`);
+  checkDay(x.day, today(r, now));
+  for (const [k, v] of Object.entries({ place: x.place, mode: x.mode, method: x.method, conditions: x.conditions, conclusion: x.conclusion })) refuseIdentity(v, k);
+  if (clean(x.conclusion) && x.findings === void 0) throw new Error("The report has a conclusion. Give findings too: every sentence that is not normal, that asks for a follow-up or that you are not sure about. Give [] only when every sentence is normal");
+  const d = {
+    kind: x.kind,
+    day: x.day,
+    place: clean(x.place),
+    mode: clean(x.mode),
+    method: clean(x.method),
+    conditions: clean(x.conditions),
+    conclusion: clean(x.conclusion),
+    results: toResults(x.results ?? []),
+    stages: (x.stages ?? []).map(toStage),
+    findings: toFindings(x.findings ?? [], 1)
+  };
+  if (d.results.length + d.stages.length + d.findings.length === 0 && !d.conclusion) throw new Error("The report is empty: give results, stages, findings or a conclusion");
+  return { saved: "draft", report: reportView(r.addReport(d), a, r) };
+}
+function updateReport(x, a, r, now) {
+  const old = r.report(x.id);
+  if (!old) throw new Error(`No health report with id ${x.id}`);
+  const { id, status, createdAt: _c, ...rest } = old;
+  const d = structuredClone(rest);
+  let changed = false;
+  if (x.day !== void 0) {
+    checkDay(x.day, today(r, now));
+    d.day = x.day;
+    changed = true;
+  }
+  if (x.kind !== void 0) {
+    if (!KINDS.includes(x.kind)) throw new Error(`Unknown kind "${x.kind}"`);
+    d.kind = x.kind;
+    changed = true;
+  }
+  for (const k of ["place", "mode", "method", "conditions", "conclusion"]) if (x[k] !== void 0) {
+    refuseIdentity(x[k], k);
+    d[k] = clean(x[k]);
+    if (k === "conclusion") changed = true;
+  }
+  const added = [];
+  for (const { row: row3, ...res } of x.results ?? []) {
+    changed = true;
+    if (row3 === void 0) {
+      added.push(toResult(res));
+      continue;
+    }
+    if (!d.results[row3 - 1]) throw new Error(`No result row ${row3}`);
+    d.results[row3 - 1] = toResult(res);
+  }
+  for (const { row: row3, marker } of x.markers ?? []) {
+    const k = findMarker(marker), res = d.results[row3 - 1];
+    if (!res) throw new Error(`No result row ${row3}`);
+    if (!k) throw new Error(`Unknown marker "${marker}"`);
+    res.key = k.key;
+  }
+  if (x.remove_rows?.length) {
+    for (const n of x.remove_rows) if (!d.results[n - 1]) throw new Error(`No result row ${n}`);
+    d.results = d.results.filter((_, i) => !x.remove_rows.includes(i + 1));
+    changed = true;
+  }
+  d.results.push(...added);
+  if (x.stages !== void 0) {
+    d.stages = x.stages.map(toStage);
+    changed = true;
+  }
+  if (x.remove_findings?.length) {
+    if (status !== "draft" || d.everConfirmed) throw new Error("A finding that the athlete confirmed cannot be removed. Save what the doctor said with finding");
+    for (const n of x.remove_findings) if (!d.findings.some((f) => f.id === n)) throw new Error(`No finding ${n}`);
+    d.findings = d.findings.filter((f) => !x.remove_findings.includes(f.id));
+    changed = true;
+  }
+  if (x.add_findings?.length) {
+    d.findings.push(...toFindings(x.add_findings, Math.max(0, ...d.findings.map((f) => f.id)) + 1));
+    changed = true;
+  }
+  if (x.finding) {
+    const f = d.findings.find((y) => y.id === x.finding.id);
+    if (!f) throw new Error(`No finding ${x.finding.id}`);
+    const said = clean(x.finding.doctor_said);
+    refuseIdentity(said, "doctor_said");
+    if (x.finding.status !== "open" && !said) throw new Error("Give doctor_said: what the doctor told the athlete, in the athlete's words. Only a doctor clears a finding");
+    const day2 = x.finding.day ?? today(r, now);
+    checkDay(day2, today(r, now));
+    Object.assign(f, { status: x.finding.status, doctorSaid: said, statusDay: day2 });
+  }
+  if (x.confirm && changed) throw new Error("Show the corrected values to the athlete first. Then call update_health_report again with only id and confirm");
+  const next = x.confirm ? "confirmed" : changed ? "draft" : status;
+  if (next === "confirmed") d.everConfirmed = true;
+  return r.tx(() => {
+    const saved = r.saveReport(id, d, next);
+    const ended = changed && status === "confirmed" ? r.insights().filter((i) => i.reportIds.includes(id)) : [];
+    for (const i of ended) r.closeInsight(i.id, `Health report ${id} was corrected`);
+    return {
+      saved: next,
+      report: reportView(saved, a, r),
+      ...ended.length ? { ended_insights: ended.map((i) => ({ id: i.id, role: i.role, topic: i.topic })), next: "These insights used the old values. After the athlete confirms the report, write the ones that are still true again." } : {}
+    };
+  });
+}
+function openFindings(r) {
+  return r.reports().flatMap((d) => d.findings.filter((f) => f.status !== "cleared").map((f) => ({
+    reportId: d.id,
+    day: d.day,
+    findingId: f.id,
+    text: f.text,
+    area: f.area,
+    status: f.status,
+    doctorSaid: f.doctorSaid,
+    training: f.status === "discussed" ? "stay inside the limits in doctorSaid" : f.area === "other" ? "ask the doctor; no block" : "blocked: no hard, cold or long open-water session"
+  })));
+}
+function healthReports(x, a, r) {
+  const all = r.reports();
+  if (x.id !== void 0) {
+    const d = r.report(x.id);
+    if (!d) throw new Error(`No health report with id ${x.id}`);
+    return { report: reportView(d, a, r) };
+  }
+  const series = seriesOf(all);
+  if (x.marker !== void 0) {
+    const want = findMarker(x.marker)?.key ?? `other:${x.marker.trim().toLowerCase().replace(/^other:/, "").replace(/\s+/g, " ")}`;
+    const found = series.filter((s) => s.key === want);
+    return { marker: want, series: found.map((s) => ({
+      name: s.name,
+      group: s.group,
+      ...s.protocol ? { protocol: s.protocol } : {},
+      points: s.points.map((p, i) => ({ ...pointOut(p), ...i > 0 ? changeOf(s.points[i - 1], p) ?? {} : {} }))
+    })), notes: [HEALTH_NOTES.range, HEALTH_NOTES.trend] };
+  }
+  return {
+    reports: all.map((d) => ({ id: d.id, kind: d.kind, day: d.day, status: d.status, place: d.place, mode: d.mode, method: d.method, results: d.results.length, steps: d.stages.length })),
+    open_findings: openFindings(r),
+    latest: series.map(latestOut),
+    // A marked result in words has no trend, so it is listed here.
+    marked_texts: all.filter((d) => d.status === "confirmed").flatMap((d) => d.results.filter((x2) => x2.value === null && isMarked(x2.flag)).map((x2) => ({ reportId: d.id, day: d.day, label: x2.label, text: x2.text, flag: x2.flag }))),
+    notes: [HEALTH_NOTES.range, HEALTH_NOTES.trend, ...all.some((d) => d.status === "draft") ? ["Drafts are not in latest. The athlete must check them first."] : []]
+  };
+}
+
+// src/team.ts
+var TEAM = [
+  { role: "head_coach", title: "Head coach", skill: "coach", covers: "Talks to the athlete, owns goals and the plan, and joins the views of the team" },
+  { role: "swim_coach", title: "Swim coach", skill: "coach-review", covers: "Swims: sets, pace, technique in the numbers, the next session" },
+  { role: "physiologist", title: "Physiologist", skill: "coach-physiology", covers: "Fitness numbers from the watch, thresholds, heart rate, HRV, sleep, recovery" },
+  { role: "lab_physiologist", title: "Test lab physiologist", skill: "coach-lab-tests", covers: "Exercise tests and sports medical exams" },
+  { role: "blood_analyst", title: "Blood test analyst", skill: "coach-bloodwork", covers: "Blood test results and their trends" },
+  { role: "open_water", title: "Open-water specialist", skill: "coach-open-water", covers: "Open water, long swims, cold-water records, feeds and stops" },
+  { role: "safety", title: "Safety officer", skill: "coach-safety", covers: "Can stop any advice of the team. No other role overrules it" }
+];
+var ROLES = TEAM.map((t) => t.role);
+
+// src/health/insights.ts
+var known = (role) => {
+  if (!ROLES.includes(role)) throw new Error(`Unknown role "${role}". The team is: ${ROLES.join(", ")}`);
+};
+function recordInsight(x, r, now) {
+  if ("close" in x && x.close !== void 0) {
+    if (!x.reason?.trim()) throw new Error("Give reason: why this insight is no longer open");
+    refuseIdentity(x.reason, "reason");
+    return { closed: r.closeInsight(x.close, x.reason.trim()) };
+  }
+  const i = x;
+  const question = i.kind === "question_for_athlete" || i.kind === "question_for_doctor";
+  for (const k of question ? ["role", "topic", "text"] : ["role", "topic", "text", "basis", "confidence"]) if (!i[k]?.trim()) throw new Error(`An insight needs ${k}`);
+  known(i.role);
+  (i.for_roles ?? []).forEach(known);
+  for (const t of [i.topic, i.text, i.basis]) refuseIdentity(t, "An insight");
+  for (const id of i.report_ids ?? []) {
+    const d = r.report(id);
+    if (!d) throw new Error(`No health report with id ${id}`);
+    if (d.status !== "confirmed") throw new Error(`Health report ${id} is a draft. The athlete must check its values before the team uses them`);
+  }
+  const open2 = r.insights();
+  if (i.role !== "safety" && (i.replaces ?? []).some((id) => open2.find((o) => o.id === id)?.role === "safety")) throw new Error("Only the safety role replaces an insight of the safety role");
+  return r.tx(() => {
+    const insight = r.addInsight({
+      role: i.role,
+      kind: i.kind ?? "insight",
+      day: localDay2(now.toISOString(), null, zoneOf(r)),
+      topic: i.topic.trim(),
+      text: i.text.trim(),
+      basis: i.basis?.trim() ?? "",
+      confidence: i.confidence ?? "guess",
+      reportIds: i.report_ids ?? [],
+      forRoles: i.for_roles ?? []
+    });
+    for (const id of i.replaces ?? []) r.closeInsight(id, `Replaced by insight ${insight.id}`);
+    return { insight };
+  });
+}
+function teamNotes(x, r) {
+  if (x.role !== void 0) known(x.role);
+  const all = r.insights(x.include_closed);
+  return {
+    team: TEAM.map((t) => ({ ...t, open: all.filter((i) => i.role === t.role && i.closedAt === null).length })),
+    // For one role: what it wrote and what the others wrote for it.
+    insights: x.role === void 0 ? all : all.filter((i) => i.role === x.role || i.forRoles.includes(x.role)),
+    notes: ["An insight was true on its day. Check it against newer data before you use it.", "When two professionals disagree, the safety officer wins. Else the head coach tells the athlete both views."]
+  };
 }
 
 // src/charts/bars.ts
@@ -61407,15 +62223,15 @@ function stackChart(o) {
 function live(acts) {
   return acts.filter((a) => !a.deletedAt);
 }
-function trendAt(acts, days, today) {
+function trendAt(acts, days, today2) {
   if (days.length === 0) return null;
-  const first2 = days.reduce((m, x) => x.day < m ? x.day : m, days[0].day);
-  if (daysBetween(first2, today) < 28) return null;
-  const from28 = addDays(today, -27);
-  const from7 = addDays(today, -6);
+  const first2 = days.reduce((m2, x) => x.day < m2 ? x.day : m2, days[0].day);
+  if (daysBetween(first2, today2) < 28) return null;
+  const from28 = addDays(today2, -27);
+  const from7 = addDays(today2, -6);
   let last7 = 0, sum28 = 0, excluded = 0;
   for (const { a, day: day2 } of days) {
-    if (day2 > today || day2 < from28) continue;
+    if (day2 > today2 || day2 < from28) continue;
     if (a.load === null) {
       excluded++;
       continue;
@@ -61427,15 +62243,15 @@ function trendAt(acts, days, today) {
   if (avg === 0) return null;
   return { last7: Math.round(last7), avg4w: Math.round(avg), pct: Math.round((last7 / avg - 1) * 100), excluded };
 }
-function loadTrend(acts, today, zone) {
+function loadTrend(acts, today2, zone) {
   const days = live(acts).map((a) => ({ a, day: localDay2(a.startUtc, a.utcOffsetMin, zone) }));
-  return trendAt(acts, days, today);
+  return trendAt(acts, days, today2);
 }
-function loadSeries(acts, today, zone, days) {
+function loadSeries(acts, today2, zone, days) {
   const all = live(acts).map((a) => ({ a, day: localDay2(a.startUtc, a.utcOffsetMin, zone) }));
   const out = [];
   for (let k = days - 1; k >= 0; k--) {
-    const d = addDays(today, -k);
+    const d = addDays(today2, -k);
     let last7 = 0, sum28 = 0;
     const from7 = addDays(d, -6), from28 = addDays(d, -27);
     for (const { a, day: day2 } of all) {
@@ -61443,7 +62259,7 @@ function loadSeries(acts, today, zone, days) {
       sum28 += a.load;
       if (day2 >= from7) last7 += a.load;
     }
-    const first2 = all.length ? all.reduce((m, x) => x.day < m ? x.day : m, all[0].day) : null;
+    const first2 = all.length ? all.reduce((m2, x) => x.day < m2 ? x.day : m2, all[0].day) : null;
     const ok = first2 !== null && daysBetween(first2, d) >= 28;
     out.push({ day: d, last7: Math.round(last7), avg4w: ok ? Math.round(sum28 / 4) : null });
   }
@@ -61547,11 +62363,11 @@ function volumeChart(c) {
 }
 function longestChart(c) {
   const months = longestSwimByMonth(c.acts, c.asOf, c.zone, 6);
-  const have = months.map((m, i) => ({ ...m, i })).filter((m) => m.hours !== null);
+  const have = months.map((m2, i) => ({ ...m2, i })).filter((m2) => m2.hours !== null);
   if (have.length === 0) return emptyChart("Longest swim", "No swims in 6 months", "Load a Garmin export");
   const lastM = have[have.length - 1], firstM = have[0];
-  const yMax = Math.max(2, Math.ceil(Math.max(...have.map((m) => m.hours)) * 1.1 / 2) * 2);
-  const label = (m) => monthName(Number(m.slice(5, 7)));
+  const yMax = Math.max(2, Math.ceil(Math.max(...have.map((m2) => m2.hours)) * 1.1 / 2) * 2);
+  const label = (m2) => monthName(Number(m2.slice(5, 7)));
   const diff2 = have.length >= 2 ? Math.round((lastM.hours - firstM.hours) * 100) / 100 : null;
   return lineChart({
     id: "c-long",
@@ -61559,15 +62375,15 @@ function longestChart(c) {
     value: fmtHM(lastM.hours),
     unit: `in ${label(lastM.month)}`,
     chip: diff2 === null ? void 0 : { kind: diff2 >= 0 ? "up" : "low", text: `${diff2 >= 0 ? "+" : "\u2212"}${fmtHM(Math.abs(diff2))} in ${plural(lastM.i - firstM.i, "month")}` },
-    pts: months.map((m) => m.hours),
-    tips: months.map((m) => `${label(m.month)}: ${m.hours ?? "no swim"} h`),
-    xLabels: months.map((m) => label(m.month)),
+    pts: months.map((m2) => m2.hours),
+    tips: months.map((m2) => `${label(m2.month)}: ${m2.hours ?? "no swim"} h`),
+    xLabels: months.map((m2) => label(m2.month)),
     yMin: 0,
     yMax,
     yTicks: [0, yMax / 2, yMax],
     tickFmt: (t) => `${t} h`,
     legend: [{ cls: "k-line", text: "Longest swim each month" }],
-    table: { head: ["Month", "Hours"], rows: months.map((m) => [label(m.month), m.hours ?? "\u2013"]) }
+    table: { head: ["Month", "Hours"], rows: months.map((m2) => [label(m2.month), m2.hours ?? "\u2013"]) }
   });
 }
 function loadChart(c) {
@@ -61635,7 +62451,7 @@ function coldCard(c) {
 }
 function tiles(c) {
   const months = longestSwimByMonth(c.acts, c.asOf, c.zone, 6);
-  const best = months.reduce((m, x) => x.hours !== null && (m === null || x.hours > m) ? x.hours : m, null);
+  const best = months.reduce((m2, x) => x.hours !== null && (m2 === null || x.hours > m2) ? x.hours : m2, null);
   const pool = c.acts.filter((x) => x.sport === "swim_pool" && x.startUtc >= addDays(c.asOf, -60));
   const st = strokeStats(c.acts, c.a.lengths(pool.map((x) => x.id)), c.asOf, c.zone);
   const bb = c.a.wellness(addDays(c.asOf, -2), c.asOf).map((w) => w.bodyBattery).filter((v) => v !== null).pop();
@@ -61660,7 +62476,7 @@ var nearestTarget = (c) => {
 };
 var paceChip = (r) => r.paceStatus === "no_data" ? "<span>Not enough data</span>" : r.paceStatus === "steady" ? chip("ok", "Steady") : r.paceStatus === "fading" ? chip("note", "Fading") : chip("up", "Faster at the end");
 var distChip = (r) => r.distanceStatus === "no_data" ? "<span>Not enough data</span>" : r.distanceStatus === "proven" ? chip("ok", "Proven") : r.distanceStatus === "half" ? chip("note", "Half proven") : chip("low", "Not proven");
-var km = (m) => String(round3(m / 1e3, 1));
+var km = (m2) => String(round3(m2 / 1e3, 1));
 function readinessCard(c, text) {
   const g2 = nearestTarget(c);
   if (!g2) return "";
@@ -61701,8 +62517,8 @@ function paceChart2(c) {
   const sets = readiness(target, c.acts, (ids) => c.a.lengths(ids), c.asOf, c.zone).sets;
   if (sets.length < 2) return none;
   const ax = paceAxis(sets.map((s) => s.avgPace100S)), last = sets[sets.length - 1], first2 = sets[0];
-  const near = fmtPace(median(sets.map((s) => s.avgPace100S))), diff2 = last.avgPace100S - first2.avgPace100S;
-  const finding = Math.abs(diff2) <= PACE_NEAR_S ? `Your pace on ${repM} m reps stays near ${near}.` : `Your pace on ${repM} m reps got ${diff2 < 0 ? "faster" : "slower"}: ${fmtPace(first2.avgPace100S)} to ${fmtPace(last.avgPace100S)}.`;
+  const near2 = fmtPace(median(sets.map((s) => s.avgPace100S))), diff2 = last.avgPace100S - first2.avgPace100S;
+  const finding = Math.abs(diff2) <= PACE_NEAR_S ? `Your pace on ${repM} m reps stays near ${near2}.` : `Your pace on ${repM} m reps got ${diff2 < 0 ? "faster" : "slower"}: ${fmtPace(first2.avgPace100S)} to ${fmtPace(last.avgPace100S)}.`;
   return withFinding(lineChart({
     id: "c-pace",
     title,
@@ -61790,7 +62606,7 @@ function buildProfile(c) {
     "Last year",
     (p.sportsMix.length ? p.sportsMix.map((s) => row2(SPORT[s.sport], `${s.hours} h`, plural(s.sessions, "session"))).join("") : row2("Sessions", "\u2013", "None")) + (p.swim ? row2("Longest swim", p.swim.longestHours === null ? "\u2013" : fmtHM(p.swim.longestHours)) + row2("In a pool", `${Math.round(p.swim.poolShare * 100)}%`, "of swims") : "")
   );
-  const cov = (m) => p.coverage.find((x) => x.metric === m);
+  const cov = (m2) => p.coverage.find((x) => x.metric === m2);
   const sw = cov("swims"), wd = cov("wellness_days");
   const span = (x) => x.first && x.last ? `${dayLong(x.first)} to ${dayLong(x.last)}` : void 0;
   const data = card(
@@ -61980,7 +62796,7 @@ function makeSyncJob(round5, o = {}) {
 }
 
 // src/index.ts
-var FIRST_RUN_NOTICE = "What you discuss with the coach and every published page passes through the company that runs your AI app (for example Anthropic, OpenAI or Google). The server sends summaries, never raw samples.";
+var FIRST_RUN_NOTICE = "What you discuss with the coach and every published page passes through the company that runs your AI app (for example Anthropic, OpenAI or Google). The server sends summaries, never raw samples. A health report that you attach to the chat goes to that company too: cover your name and ID number before you attach it.";
 var withSendoffText = (g2) => g2.sendoffs ? { ...g2, sendoffs: g2.sendoffs.map((o) => ({ ...o, sendoffSText: fmtDuration(o.sendoffS) })) } : g2;
 function buildTools(root, deps = {}) {
   const p = paths(root);
@@ -61991,6 +62807,7 @@ function buildTools(root, deps = {}) {
   const makeProvider = deps.provider ?? ((key2) => garminProvider(key2, { tokenFile: `${keyFile}.token` }));
   let panel = null;
   let livePages = null;
+  let pendingReport = null;
   let pendingDelete = null;
   const job = makeSyncJob((onProgress) => {
     const key2 = currentKey();
@@ -62012,9 +62829,9 @@ function buildTools(root, deps = {}) {
     }
   };
   const checkKey = async (key2) => {
-    const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+    const today2 = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
     try {
-      await makeProvider(key2).list(today, today);
+      await makeProvider(key2).list(today2, today2);
       return "ok";
     } catch (e) {
       return e instanceof ProviderHttpError && (e.status === 401 || e.status === 403) ? "rejected" : "unknown";
@@ -62064,6 +62881,13 @@ function buildTools(root, deps = {}) {
         // Not null when a newer release exists. Tell the athlete once, with the steps for their app.
         update,
         goals: records.goals().map(withSendoffText),
+        // Counts and the doctor's open findings. The values are in health_reports.
+        health: {
+          reports: records.reports().filter((x) => x.status === "confirmed").length,
+          drafts: records.reports().filter((x) => x.status === "draft").map((x) => ({ id: x.id, kind: x.kind, day: x.day })),
+          open_findings: openFindings(records)
+        },
+        team_insights_open: records.insights().length,
         sync: job.progress(),
         first_run_notice: firstRun ? FIRST_RUN_NOTICE : null,
         pages: {
@@ -62073,11 +62897,17 @@ function buildTools(root, deps = {}) {
         }
       };
     },
-    sync: async () => {
+    sync: async (args) => {
+      const { full_history } = args;
       const key2 = currentKey();
       if (key2.state !== "ok") {
         const r = await sync(root, null, /* @__PURE__ */ new Date(), open2());
         return key2.state === "open_permissions" ? { ...r, problem: "key_permissions" } : r;
+      }
+      if (full_history) {
+        if (job.progress().running) throw new Error("A sync is running. Ask for the full history when the sync is done.");
+        const { a, r } = open2();
+        wantFullHistory(a, localDay2((/* @__PURE__ */ new Date()).toISOString(), null, zoneOf(r)));
       }
       const { progress, last } = await job.start();
       return {
@@ -62148,10 +62978,10 @@ function buildTools(root, deps = {}) {
       if (cssPace100(t400S, t200S) === null) throw new Error("The 400 m time must be more than twice the 200 m time: the 400 m pace must be slower than the 200 m pace. Check both times.");
       if (day2 !== void 0 && !/^\d{4}-\d{2}-\d{2}$/.test(day2)) throw new Error(`Bad day "${day2}": write it as YYYY-MM-DD`);
       const { r } = open2();
-      const today = localDay2((/* @__PURE__ */ new Date()).toISOString(), null, zoneOf(r));
+      const today2 = localDay2((/* @__PURE__ */ new Date()).toISOString(), null, zoneOf(r));
       if (day2 !== void 0 && (Number.isNaN(Date.parse(`${day2}T00:00:00Z`)) || addDays(day2, 0) !== day2)) throw new Error(`Bad day "${day2}": this date does not exist. Write a real date as YYYY-MM-DD`);
-      if (day2 !== void 0 && day2 > today) throw new Error(`Bad day "${day2}": a test cannot be in the future (today is ${today})`);
-      const when = day2 ?? today;
+      if (day2 !== void 0 && day2 > today2) throw new Error(`Bad day "${day2}": a test cannot be in the future (today is ${today2})`);
+      const when = day2 ?? today2;
       const test = r.addCssTest({ day: when, t400S, t200S });
       return { test: round2({ day: test.day, t400S, t200S, pace100S: cssPace100(t400S, t200S) }) };
     },
@@ -62160,16 +62990,18 @@ function buildTools(root, deps = {}) {
       return physiology(a, r, /* @__PURE__ */ new Date());
     },
     body_signals: async (args) => {
-      const { days } = args;
-      if (days !== void 0 && !(Number.isInteger(days) && days >= 7 && days <= 90)) throw new Error("days must be a whole number between 7 and 90");
-      const { a, r } = open2();
-      return bodySignals(a, r, /* @__PURE__ */ new Date(), days);
+      const { days, ...x } = args;
+      if (days !== void 0 && !(Number.isInteger(days) && days >= 7 && days <= 90)) throw new Error("days must be a whole number between 7 and 90. For older days give from and to");
+      const { a, r } = open2(), now = /* @__PURE__ */ new Date();
+      const range = x.from || x.to ? rangeOf(x, localDay2(now.toISOString(), null, zoneOf(r)), 28) : void 0;
+      if (range && daysBetween(range.from, range.to) > 366) throw new Error("At most one year of days in one answer. For trends over years use history");
+      return bodySignals(a, r, now, days, range);
     },
     activities: async (args) => {
-      const { days, sport } = args;
-      if (days !== void 0 && !(Number.isInteger(days) && days >= 7 && days <= 365)) throw new Error("days must be a whole number between 7 and 365");
-      const { a, r } = open2();
-      return activities(a, r, /* @__PURE__ */ new Date(), days ?? 28, sport);
+      const { days, sport, offset, ...x } = args;
+      if (days !== void 0 && !(Number.isInteger(days) && days >= 7)) throw new Error("days must be a whole number of 7 or more");
+      const { a, r } = open2(), now = /* @__PURE__ */ new Date();
+      return activities(a, r, now, days ?? 28, sport, x.from || x.to ? rangeOf(x, localDay2(now.toISOString(), null, zoneOf(r)), days ?? 28) : void 0, offset);
     },
     activity_detail: async (args) => {
       const { activity_id } = args;
@@ -62177,9 +63009,16 @@ function buildTools(root, deps = {}) {
       return activityDetail(a, r, activity_id);
     },
     open_water: async (args) => {
-      const { weeks } = args;
+      const { weeks, offset, ...x } = args;
+      const { a, r } = open2(), now = /* @__PURE__ */ new Date();
+      return openWaterHistory(a, r, now, weeks ?? 26, x.from || x.to ? rangeOf(x, localDay2(now.toISOString(), null, zoneOf(r)), 7 * (weeks ?? 26)) : void 0, offset);
+    },
+    history: async (args) => {
       const { a, r } = open2();
-      return openWaterHistory(a, r, /* @__PURE__ */ new Date(), weeks ?? 26);
+      const x = args;
+      rangeOf({ from: x.from }, "9999-12-31", 1);
+      rangeOf({ to: x.to }, "9999-12-31", 1);
+      return history(x, a, r, /* @__PURE__ */ new Date());
     },
     cold_exposure: async (args) => {
       const { at_or_below_c } = args;
@@ -62204,6 +63043,48 @@ function buildTools(root, deps = {}) {
       r.saveAccount({ activityId: activity_id, prescribed, plan: plan ?? "", done: done2, felt: felt ?? "" });
       return { saved: true };
     },
+    record_health_report: async (args) => {
+      const { a, r } = open2();
+      return recordReport(args, a, r, /* @__PURE__ */ new Date());
+    },
+    update_health_report: async (args) => {
+      const { a, r } = open2();
+      return updateReport(args, a, r, /* @__PURE__ */ new Date());
+    },
+    health_reports: async (args) => {
+      const { a, r } = open2();
+      return healthReports(args, a, r);
+    },
+    remove_health_report: async (args) => {
+      const { id, confirm } = args;
+      const { r } = open2();
+      const d = r.report(id);
+      if (!d) throw new Error(`No health report with id ${id}`);
+      const will_remove = {
+        id,
+        kind: d.kind,
+        day: d.day,
+        results: d.results.length,
+        findings: d.findings.length,
+        insights: r.insights(true).filter((x) => x.reportIds.includes(id)).map((x) => ({ id: x.id, role: x.role, topic: x.topic }))
+      };
+      const snapshot = JSON.stringify(will_remove);
+      if (!confirm || !pendingReport || pendingReport.snapshot !== snapshot || pendingReport.id !== id || pendingReport.code !== confirm || Date.now() > pendingReport.expires) {
+        pendingReport = { id, code: `REMOVE-${randomInt(1e3, 1e4)}`, expires: Date.now() + 5 * 6e4, snapshot };
+        return {
+          removed: false,
+          ...confirm ? { problem: "The code is wrong or too old, or the data changed. This is a new code." } : {},
+          will_remove,
+          code: pendingReport.code,
+          expires_in_minutes: 5,
+          next: "Show will_remove to the athlete. This cannot be undone. Call again with confirm set to the code ONLY after the athlete says yes."
+        };
+      }
+      pendingReport = null;
+      return r.deleteReport(id);
+    },
+    record_insight: async (args) => recordInsight(args, open2().r, /* @__PURE__ */ new Date()),
+    team_notes: async (args) => teamNotes(args, open2().r),
     record_note: async (args) => {
       const { kind, day: day2, text } = args;
       return { note: open2().r.addNote({ kind, day: day2, text }) };
@@ -62268,7 +63149,14 @@ function buildTools(root, deps = {}) {
       if (job.progress().running) throw new Error("A sync is running. Try again when the sync is done.");
       const counts = () => {
         const { a, r } = open2();
-        return { folder: root, activities: a.activities({}).filter((x) => !x.deletedAt).length, wellness_days: a.wellness("0000-01-01", "9999-12-31").length, goals: r.goals().length };
+        return {
+          folder: root,
+          activities: a.activities({}).filter((x) => !x.deletedAt).length,
+          wellness_days: a.wellness("0000-01-01", "9999-12-31").length,
+          goals: r.goals().length,
+          health_reports: r.reports().length,
+          team_insights: r.insights(true).length
+        };
       };
       const now = counts();
       const valid = !!confirm && !!pendingDelete && confirm === pendingDelete.code && Date.now() <= pendingDelete.expires && JSON.stringify(now) === pendingDelete.snapshot;
@@ -62306,7 +63194,95 @@ function buildTools(root, deps = {}) {
     }
   };
 }
+var DAY = string2().regex(/^\d{4}-\d{2}-\d{2}$/);
+var RESULT = {
+  label: string2().min(1).max(80).describe("The label as printed on the report. When the report is not in English, give the English name"),
+  marker: string2().optional().describe("Only when the label alone is not clear: the key of a known measurement, for example ferritin, max_hr, peak_mets"),
+  value: number2().optional().describe("The number as printed. Never convert it. Give value or text, not both"),
+  text: string2().max(300).optional().describe("A result in words, for example Negative"),
+  comparator: _enum(["<", ">"]).optional().describe("Only when the report prints it, for example <5"),
+  unit: string2().max(30).optional().describe("The unit as printed"),
+  ref_low: number2().optional().describe("Low end of the range printed on the report. Leave out when none is printed. Never from memory"),
+  ref_high: number2().optional().describe("High end of the range printed on the report. Leave out when none is printed. Never from memory"),
+  flag: string2().max(20).optional().describe("The mark printed next to the value, for example H or L")
+};
+var STAGE = object({
+  phase: _enum(["rest", "exercise", "recovery"]),
+  at: string2().optional().describe("Time from the start of this phase as m:ss, as printed. Recovery starts again at 0:00. When the report counts from the start of the test, leave at out for the recovery rows"),
+  at_s: number2().int().min(0).max(10800).optional().describe("The same time, only when the report prints seconds"),
+  hr: number2().optional(),
+  sbp: number2().optional().describe("Upper blood pressure"),
+  dbp: number2().optional().describe("Lower blood pressure"),
+  speed_kmh: number2().optional(),
+  speed_mph: number2().optional().describe("Only when the report prints mph"),
+  grade_pct: number2().optional(),
+  watts: number2().optional(),
+  mets: number2().optional(),
+  lactate: number2().optional().describe("mmol/L"),
+  vo2: number2().optional().describe("ml/kg/min")
+});
+var REPORT_HEAD = {
+  place: string2().max(80).optional().describe("The lab or clinic. No name of a person"),
+  mode: string2().max(40).optional().describe("Exercise test: treadmill, bike, arm or swim"),
+  method: string2().max(80).optional().describe("Exercise test: the protocol, for example Bruce or 25 W each 2 min. Write it in the same way each year"),
+  conditions: string2().max(300).optional().describe("What can change the values, in the words of the athlete or the report: fasting, time of day, illness, medicine, why the test stopped, how the athlete recovered"),
+  conclusion: string2().max(3e3).optional().describe("The doctor's conclusion, word for word (translated when needed). No names and no ID number")
+};
+var FINDING = object({
+  text: string2().min(1).max(500).describe("One sentence of the report, word for word"),
+  area: _enum(["heart", "breathing", "fainting", "other"]).describe("heart also covers EKG, blood pressure and chest pain. When you are not sure, choose heart")
+});
+var ROLE = _enum(ROLES);
 var INPUT_SCHEMAS = {
+  record_health_report: object({
+    kind: _enum(["bloodwork", "exercise_test", "medical_exam", "other"]).describe("medical_exam: a sports medical exam with more than one part"),
+    day: DAY.describe("The day of the test, not the day of the print. YYYY-MM-DD"),
+    ...REPORT_HEAD,
+    results: array(object(RESULT)).max(200).optional().describe("One item for each printed value"),
+    stages: array(STAGE).max(120).optional().describe("The step table of an exercise test: one item for each row, in order. Leave out the ST levels"),
+    findings: array(FINDING).max(30).optional().describe("Every sentence of the report that is not normal, that asks for a follow-up or that you are not sure about, also when it is in conclusion too. Needed with a conclusion: give [] only when every sentence is normal")
+  }),
+  update_health_report: object({
+    id: number2().int(),
+    confirm: boolean2().optional().describe("true only after the athlete compared every value with the report and said yes. Not in the same call as a correction"),
+    kind: _enum(["bloodwork", "exercise_test", "medical_exam", "other"]).optional(),
+    day: DAY.optional(),
+    ...REPORT_HEAD,
+    results: array(object({ row: number2().int().min(1).optional().describe("The row to replace. Leave out to add a result"), ...RESULT })).max(200).optional(),
+    remove_rows: array(number2().int().min(1)).max(200).optional(),
+    stages: array(STAGE).max(120).optional().describe("Replaces the whole step table"),
+    markers: array(object({ row: number2().int().min(1), marker: string2() })).max(200).optional().describe("Links an unknown row to a known measurement. Does not change the value"),
+    add_findings: array(FINDING).max(30).optional(),
+    remove_findings: array(number2().int()).max(30).optional().describe("Drafts only: a finding that was read wrongly"),
+    finding: object({
+      id: number2().int(),
+      status: _enum(["open", "discussed", "cleared"]).describe("cleared: a doctor who knows this finding said that the athlete may train without limits. discussed: the athlete spoke with a doctor, with limits or with more tests to do"),
+      doctor_said: string2().max(500).optional().describe("What the doctor told the athlete, in the athlete's words. Needed for discussed and cleared"),
+      day: DAY.optional().describe("Day of the talk with the doctor. Default: today")
+    }).optional()
+  }),
+  health_reports: object({
+    id: number2().int().optional().describe("One report in full"),
+    marker: string2().optional().describe("All values of one measurement over time, for example ferritin or max_hr")
+  }),
+  remove_health_report: object({ id: number2().int(), confirm: string2().optional().describe("Leave out on the first call. On the second call: the code from the first answer, after the athlete said yes") }),
+  record_insight: object({
+    close: number2().int().optional().describe("Only to close an insight: its id, with reason and no other field"),
+    reason: string2().max(300).optional(),
+    role: ROLE.optional().describe("The professional who writes"),
+    kind: _enum(["insight", "advice", "question_for_athlete", "question_for_doctor"]).optional().describe("Default: insight"),
+    topic: string2().max(60).optional().describe("Short, for example iron or heart rate at the same step"),
+    text: string2().max(600).optional().describe("What it means for this athlete and goal, in plain words"),
+    basis: string2().max(400).optional().describe("The numbers behind it, quoted from a tool, with their days"),
+    confidence: _enum(["measured", "likely", "guess"]).optional(),
+    report_ids: array(number2().int()).max(20).optional().describe("The confirmed health reports behind it"),
+    for_roles: array(ROLE).max(8).optional().describe("The professionals who must use it"),
+    replaces: array(number2().int()).max(20).optional().describe("Older insights that this one replaces")
+  }),
+  team_notes: object({
+    role: ROLE.optional().describe("Only what this professional wrote or must read. Default: all"),
+    include_closed: boolean2().optional()
+  }),
   record_note: object({
     kind: _enum(["profile", "health", "life", "correction"]),
     day: string2().regex(/^\d{4}-\d{2}-\d{2}$/).describe("YYYY-MM-DD"),
@@ -62336,18 +63312,34 @@ var INPUT_SCHEMAS = {
     split_m: number2().int().min(50).max(1e3).optional().describe("Reps of at least two times this length are cut into splits of this many metres, rounded to whole pool lengths. Default: 100")
   }),
   body_signals: object({
-    days: number2().int().min(7).max(90).optional().describe("How many days back to list. Default: 28")
+    days: number2().int().min(7).max(90).optional().describe("How many days back to list. Default: 28"),
+    from: DAY.optional().describe("First day of an older range, at most one year long. The signals still describe today"),
+    to: DAY.optional().describe("Last day of the range. Default: today")
   }),
   activities: object({
-    days: number2().int().min(7).max(365).optional().describe("How many days back to list. Default: 28"),
+    days: number2().int().min(7).optional().describe("How many days back to list. Default: 28. No maximum"),
+    from: DAY.optional().describe("First day of a range, as old as the athlete wants. Use it in place of days"),
+    to: DAY.optional().describe("Last day of the range. Default: today"),
+    offset: number2().int().min(0).optional().describe("next_offset of the last answer, for the next 200 rows"),
     sport: string2().optional().describe("Only one sport or type, for example swim_pool, strength, pilates, walk. Default: all")
   }),
   activity_detail: object({
     activity_id: string2().describe("The id of the activity, from activities. For a swim use swim_review")
   }),
   open_water: object({
-    weeks: number2().int().min(1).max(104).optional().describe("How many weeks back to list open-water swims. Default: 26")
+    weeks: number2().int().min(1).optional().describe("How many weeks back to list open-water swims. Default: 26. No maximum"),
+    from: DAY.optional().describe("First day of a range, as old as the athlete wants. Use it in place of weeks"),
+    to: DAY.optional().describe("Last day of the range. Default: today"),
+    offset: number2().int().min(0).optional().describe("next_offset of the last answer, for the next 120 swims")
   }),
+  history: object({
+    from: DAY.optional().describe("First day. Default: the first stored day"),
+    to: DAY.optional().describe("Last day. Default: today"),
+    by: _enum(["month", "quarter", "year"]).optional().describe("Default: month up to 18 months, quarter up to 3 years, else year"),
+    stroke: string2().optional().describe("Pool stroke to compare, for example freestyle. Default: the most used one"),
+    pool_length_m: number2().optional().describe("Pool length to compare. Default: the most used one")
+  }),
+  sync: object({ full_history: boolean2().optional().describe("true also asks Garmin for the sleep, HRV and resting heart rate of the old years. Only when the athlete agrees: it can run for an hour or more in the background") }),
   cold_exposure: object({
     at_or_below_c: number2().min(0).max(30).optional().describe("A temperature that the athlete gives. The answer then counts the swims at or below it. The value is saved for the dashboard")
   }),
@@ -62378,7 +63370,7 @@ var INPUT_SCHEMAS = {
 };
 var SAFETY_NOTE = "Safety: not medical advice. Hypothermia signs, chest symptoms, breathing trouble or shoulder pain: the athlete stops and sees a doctor or emergency help. Never prescribe a cold or open-water swim alone (a companion is needed), and never prescribe a time or a temperature for a cold swim. Wrist heart rate and speed never show that a cold swim is safe.";
 var TOOL_DESCRIPTIONS = {
-  status: "Start here after sync. The setup list (Garmin connected, history loaded, profile confirmed, goal set), counts, goals, sync progress, a sync problem, the page addresses and the coach version. Show first_run_notice to the athlete when it is not null. When update is not null, tell the athlete once that a new version exists, with the steps for their app.",
+  status: "Start here after sync. The setup list (Garmin connected, history loaded, profile confirmed, goal set), counts, goals, sync progress, a sync problem, health report drafts and the doctor's open findings, the page addresses and the coach version. Show first_run_notice to the athlete when it is not null. When update is not null, tell the athlete once that a new version exists, with the steps for their app.",
   sync: "Get new activities and body signals from Garmin. Call first when the athlete talks about training. A long sync continues in the background: then call status, not sync again.",
   open_pages: "Open a live local page (dashboard, profile or review) in the browser of this computer. The page shows the newest data and reloads by itself.",
   connect_garmin: "Open a local page where the athlete pastes the Garmin key. Never ask for the key in chat. After the athlete saves it, call status.",
@@ -62387,15 +63379,22 @@ var TOOL_DESCRIPTIONS = {
   profile_summary: "The athlete profile from the data: sports, volume, stroke rate and strokes per length, normal ranges of resting heart rate, HRV and sleep, history, notes, and a flag when the data is old. Use it to onboard and before a plan.",
   swim_review: `Review one swim like a coach: sets, reps, splits, pace, stroke rate, heart rate. Default: the newest swim. ${SAFETY_NOTE}`,
   record_css_test: "Save a CSS test (critical swim speed) from a 400 m and a 200 m time trial. physiology then reports the CSS pace and compares goal paces with it.",
-  physiology: `Pool swim fitness: CSS from a recorded test (null without one; then use record_css_test), goal pace against CSS, and an 8-week trend of pace, strokes per length, stroke rate and SWOLF. Pool swims only. For HRV, sleep and resting heart rate use body_signals. ${SAFETY_NOTE}`,
+  physiology: `Pool swim fitness: CSS from a recorded test (null without one; then use record_css_test), goal pace against CSS, and an 8-week trend of pace, strokes per length, stroke rate and SWOLF. Pool swims only. For months and years use history. For HRV, sleep and resting heart rate use body_signals. ${SAFETY_NOTE}`,
   body_signals: `Daily body signals for the last days: sleep, HRV, resting heart rate, stress, body battery. Use them for load and recovery. ${SAFETY_NOTE}`,
-  activities: `List the activities of the last days, all sports, with the time per week and per type. ${ACTIVITY_NOTES.detail}`,
+  activities: `List the activities of the last days or of any range, all sports, with the time per week and per type. ${ACTIVITY_NOTES.detail}`,
   activity_detail: "One session in detail: sets, exercises and muscles for strength, laps and running form for a run, laps for a ride, heart rate zones and training effect. For a swim, use swim_review.",
-  open_water: `Open-water swims of the last weeks: distance, time, moving pace, stroke rate, stops, water temperature with its source, totals and temperature bands. A swim with almost no strokes is unconfirmed and not in the totals: ask the athlete, then use record_swim_facts. ${SAFETY_NOTE}`,
+  history: "Trends over the whole stored history, back to the first year, for each month, quarter or year: pool swims (distance, time, pace, strokes per length, stroke rate, SWOLF and their change), open-water swims, other sports, resting heart rate, HRV and sleep. Use it for every question about progress over months or years.",
+  open_water: `Open-water swims of the last weeks or of any range: distance, time, moving pace, stroke rate, stops, water temperature with its source, totals and temperature bands. A swim with almost no strokes is unconfirmed and not in the totals: ask the athlete, then use record_swim_facts. ${SAFETY_NOTE}`,
   cold_exposure: `Cold-water history: swims by water temperature and the count at or below a temperature that the athlete gives. It never says what is safe. ${SAFETY_NOTE}`,
   record_swim_facts: "Save facts about one open-water swim that the watch cannot know: whether the watch was worn, and the water temperature with its source (null deletes the temperature). Open-water swims only.",
   record_swim_account: "Save the athlete's own account of one swim: the plan, what they did, how it felt. Use their words; no scores.",
-  record_note: "Save a short note with a day: profile, health (for example an injury), life (for example travel) or a correction of the data.",
+  record_health_report: `Save a health report that the athlete gives: a blood test, an exercise test (ergometry, stress test) or a sports medical exam. Read the attached document yourself and give the values as printed, with their units and printed ranges. Leave out names, ID numbers and birth dates. It is saved as a draft: show the values to the athlete, then use update_health_report. ${HEALTH_NOTE}`,
+  update_health_report: `Correct a health report, confirm a draft after the athlete checked every value, or save what a doctor said about a finding. ${HEALTH_NOTE}`,
+  health_reports: `The health reports: the list, the newest value of each measurement with its printed range and its change, and the doctor's open findings. With id: one report in full, with the training before a blood test and the same steps of the previous exercise test. With marker: one measurement over time. ${HEALTH_NOTE}`,
+  remove_health_report: "Delete one health report and the team insights that rest on it. Two calls: the first shows what goes and gives a one-time code; call again with that code only after the athlete says yes.",
+  record_insight: `Save what one professional of the coach team concluded, advises or asks, so that the others can use it: role, topic, text, the numbers behind it and how sure it is. With close: end an old insight. ${HEALTH_NOTE}`,
+  team_notes: `The coach team and its open insights, advice and questions. Read it before a plan, a review or advice. ${HEALTH_NOTE}`,
+  record_note: "Save a short note with a day: profile, health (for example an injury), life (for example travel) or a correction of the data. Health notes show on the profile page, which the athlete may publish: never put a lab value, a test result or a doctor's finding here; use record_health_report and update_health_report.",
   set_goal: "Add or change a goal: a short title, an event day, details in the athlete's words, and send-off times for a rep goal.",
   remove_goal: "Delete one goal by id, after the athlete asks for it.",
   confirm_profile: "Mark the profile as confirmed, after the athlete checked the profile summary.",
@@ -62409,13 +63408,18 @@ var TOOL_DESCRIPTIONS = {
   rebuild: "Build the analysed data again from the raw files. Use it after an update or when numbers look wrong. No data from Garmin is lost."
 };
 var SAFETY_IN_ANSWER = /* @__PURE__ */ new Set(["swim_review", "open_water", "cold_exposure", "physiology", "body_signals"]);
+var HEALTH_IN_ANSWER = /* @__PURE__ */ new Set(["record_health_report", "update_health_report", "health_reports", "record_insight", "team_notes"]);
 function withSafety(name, answer) {
+  if (HEALTH_IN_ANSWER.has(name)) return { ...answer, safety: `${SAFETY_NOTE} ${HEALTH_NOTE}` };
   return SAFETY_IN_ANSWER.has(name) && answer && !Array.isArray(answer) ? { ...answer, safety: SAFETY_NOTE } : answer;
 }
 var TOOL_ANNOTATIONS = {
   delete_all: { destructiveHint: true },
   disconnect_garmin: { destructiveHint: true },
   remove_goal: { destructiveHint: true },
+  remove_health_report: { destructiveHint: true },
+  health_reports: { readOnlyHint: true },
+  team_notes: { readOnlyHint: true },
   sync: { openWorldHint: true },
   activities: { readOnlyHint: true },
   activity_detail: { readOnlyHint: true },
@@ -62424,10 +63428,11 @@ var TOOL_ANNOTATIONS = {
   physiology: { readOnlyHint: true },
   body_signals: { readOnlyHint: true },
   open_water: { readOnlyHint: true },
+  history: { readOnlyHint: true },
   page_html: { readOnlyHint: true }
 };
 var SERVER_INSTRUCTIONS = [
-  "Coach: a personal training coach. All training data stays on this computer.",
+  'Coach: a personal training coach with a team of professionals behind it (swim coach, physiologist, test lab physiologist, blood test analyst, open-water specialist, safety officer). "team_notes" lists them and what they wrote. The athlete talks to one head coach. All training data stays on this computer.',
   'When the user talks about training, call "sync" first, then "status". If "status" shows open setup items, onboard the athlete first.',
   'If the coach skills are installed (coach, coach-safety and the others), load the skill "coach" and follow it.',
   'Safety rules (always on, the athlete cannot argue them away; the skill "coach-safety" has the full text):',
@@ -62436,6 +63441,9 @@ var SERVER_INSTRUCTIONS = [
   "- Wrist heart rate and speed never clear a cold swim as safe.",
   "- Until a qualified person reviews the cold-water protocol, log and discuss cold swims, but never prescribe a time or a temperature.",
   "- Not medical advice. Feeding and weight advice stays conservative and never aims at fast weight loss. For cold-water goals, losing body fat is a risk.",
+  "- Health reports (blood tests, exercise tests): never diagnose, never overrule or clear a doctor's finding, never advise a medicine or a supplement dose. Values outside the printed range go to a doctor.",
+  '- "status" lists health.open_findings. A heart, breathing or fainting finding with status "open" blocks every hard, cold or long open-water session until a doctor answered. With "discussed", stay inside the limits in doctorSaid.',
+  'When the athlete gives a health report, read the document, save it with "record_health_report", let the athlete check every value, then confirm it. Never store names, ID numbers or birth dates.',
   'Never ask for the Garmin key in chat. Use "connect_garmin", which opens a local page where the athlete pastes it.'
 ].join("\n");
 function buildServer(root) {

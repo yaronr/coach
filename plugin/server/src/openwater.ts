@@ -28,6 +28,9 @@ export function owSummaryOf(a: AnalyzedStore, x: Activity): OwSummary {
   return s;
 }
 
+/** One answer lists at most 120 swims; `offset` gives the next ones. */
+const MAX_LIST = 120;
+
 /** Every open-water swim that is not deleted, newest first, with the athlete's facts merged in. */
 export function owRows(a: AnalyzedStore, r: RecordsStore): OwRow[] {
   const zone = zoneOf(r), facts = r.swimFacts();
@@ -36,9 +39,10 @@ export function owRows(a: AnalyzedStore, r: RecordsStore): OwRow[] {
 }
 
 /** The open-water swims of the last <weeks> weeks, newest first, with the numbers that compare swims: pace, stroke rate, water temperature, stops. */
-export function openWaterHistory(a: AnalyzedStore, r: RecordsStore, now: Date, weeks: number): object {
-  const today = localDay(now.toISOString(), null, zoneOf(r)), from = addDays(today, -7 * weeks);
-  const rows = owRows(a, r).filter((x) => x.day >= from);
+export function openWaterHistory(a: AnalyzedStore, r: RecordsStore, now: Date, weeks: number, range?: { from: string; to: string }, offset = 0): object {
+  const today = localDay(now.toISOString(), null, zoneOf(r)), from = range?.from ?? addDays(today, -7 * weeks), to = range?.to ?? today;
+  const rows = owRows(a, r).filter((x) => x.day >= from && x.day <= to);
+  const list = rows.slice(offset, offset + MAX_LIST), next = offset + list.length < rows.length ? offset + list.length : null;
   // A file with almost no strokes and no word from the athlete stays in the list, but not in the totals or the bands.
   const counted = rows.filter((x) => x.counted);
   const kms = counted.map((x) => x.km).filter((v): v is number => v !== null);
@@ -50,5 +54,6 @@ export function openWaterHistory(a: AnalyzedStore, r: RecordsStore, now: Date, w
     return g.length === 0 ? [] : [{ band, swims: g.length, totalS: g.reduce((s, x) => s + x.timerS, 0), longestS: Math.max(...g.map((x) => x.timerS)) }];
   });
   const notes = [...(rows.some((x) => x.tempSource === 'watch') ? [NOTES.waterTemp] : []), NOTES.openWaterPace, ...(summary.unconfirmed > 0 ? [NOTES.unconfirmed] : [])];
-  return round({ weeks, swims: rows, summary, byTemp, notes });
+  // The summary and the bands cover every swim of the range, also when the list has more pages.
+  return round({ ...(range ? { from, to } : { weeks }), swims: list, swims_total: rows.length, ...(next !== null ? { next_offset: next } : {}), summary, byTemp, notes });
 }

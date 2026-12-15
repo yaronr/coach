@@ -98,8 +98,8 @@ test('an open-water swim without the watch on the athlete has no heart rate and 
 test('the tool validates days and is registered with a schema', async () => {
   const { root } = setup([]);
   const tools = buildTools(root);
-  await expect(tools.activities!({ days: 5 })).rejects.toThrow('between 7 and 365');
+  await expect(tools.activities!({ days: 5 })).rejects.toThrow('7 or more');
   expect(((await tools.activities!({})) as any).list).toEqual([]);
-  expect(INPUT_SCHEMAS.activities!.safeParse({ days: 400 }).success).toBe(false);
+  expect(INPUT_SCHEMAS.activities!.safeParse({ days: 2500 }).success).toBe(true);
   expect(INPUT_SCHEMAS.activities!.safeParse({ days: 28, sport: 'run' }).success).toBe(true);
 });

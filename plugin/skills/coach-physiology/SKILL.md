@@ -5,14 +5,14 @@ description: Use when the athlete asks about fitness numbers such as threshold, 
 
 # Fitness numbers
 
-Use plain words. Explain each term once.
+Role: `physiologist`. Explain each term once.
 
 ## Data
-- `physiology`: trend and CSS. `swim_review`: one swim.
+- `physiology`: 8 weeks and CSS. `history`: months and years. `swim_review`: one swim.
 - Quote the `...Text` fields. Never do arithmetic. Read `notes`.
 
 ## Not available
-The watch gives no VO2 max, no lactate threshold and no raw motion data for swimming. HRV during a swim needs beat intervals from a chest strap: use `beats` when set, else say "not available". Never invent or estimate a value.
+The watch gives no VO2 max, no lactate threshold and no raw motion data for swimming. A lab test can: see `coach-lab-tests`. HRV in a swim needs a chest strap: use `beats` when set, else say "not available". Never invent or estimate a value.
 
 ## Heart rate in a swim
 Wrist heart rate in water lags and has noise. Compare only with the athlete's own swims. Never judge from one value.
@@ -20,7 +20,7 @@ Wrist heart rate in water lags and has noise. Compare only with the athlete's ow
 - `main.hr.change`: last third minus first third of the main set, in bpm. Read it with `main.fade100SText`: a rise at the same pace is drift; a faster pace explains a rise.
 
 ## Body signals
-For recovery, sleep, steps, stress or readiness, call `body_signals`. Quote `avg7` against `baseline` and `position`. A change is a reason to ask about sleep, illness, stress and load. Never diagnose. When HRV is `below` or resting heart rate is `above`, load `coach-safety` first.
+For recovery, sleep or stress, call `body_signals`. Quote `avg7`, `baseline`, `position`. A change is a reason to ask about sleep, illness, stress and load. Never diagnose. When HRV is `below` or resting heart rate is `above`, load `coach-safety` first.
 
 ## CSS (Critical Swim Speed)
 CSS is the threshold pace, the swim stand-in for lactate threshold.
@@ -46,7 +46,7 @@ Numbers: `strokesPerLength`, `strokeRate`, `swolf`, `strokeM`.
 `aerobicEffect` and `anaerobicEffect` are Garmin estimates from wrist heart rate, a guide only.
 
 ## How to improve
-Give only conservative, well-known advice, one change at a time.
+Give conservative advice, one change at a time.
 - Threshold: repeat sets at CSS pace with short rest.
 - Efficiency: drill sets and stroke-count sets. Hold the stroke count late in a set.
 - Endurance: longer steady swims.

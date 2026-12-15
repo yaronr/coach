@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { dirname } from 'node:path';
 import { ensureDir, privateFile } from '../private.js';
-import type { CssTest, Goal, Note, SessionAccount, SwimFact, TempSource } from '../types.js';
+import type { CssTest, Goal, HealthReport, HealthReportData, Insight, Note, SessionAccount, SwimFact, TempSource } from '../types.js';
 
 export interface RecordsStore {
   addNote(n: Omit<Note, 'id' | 'createdAt'>): Note;
@@ -21,6 +21,20 @@ export interface RecordsStore {
   saveSwimFact(x: { activityId: string; watchWorn?: boolean | null; waterTempC?: number | null; tempSource?: TempSource | null }): SwimFact;
   swimFact(activityId: string): SwimFact | null;
   swimFacts(): Map<string, SwimFact>;
+  /** Adds a report as a draft. */
+  addReport(d: HealthReportData): HealthReport;
+  saveReport(id: number, d: HealthReportData, status: HealthReport['status']): HealthReport;
+  report(id: number): HealthReport | null;
+  /** Newest first. */
+  reports(): HealthReport[];
+  /** Deletes the report and every insight that rests on it. */
+  deleteReport(id: number): { removed: boolean; insights: number };
+  addInsight(x: Omit<Insight, 'id' | 'createdAt' | 'closedAt' | 'closedReason'>): Insight;
+  closeInsight(id: number, reason: string): Insight;
+  /** Newest first. Closed ones only when asked. */
+  insights(closed?: boolean): Insight[];
+  /** All or nothing. */
+  tx<T>(f: () => T): T;
   setSetting(key: string, value: string): void;
   setting(key: string): string | null;
   setPageAddress(page: string, slug: string, url: string): void;
@@ -38,6 +52,11 @@ CREATE TABLE IF NOT EXISTS session_account (activity_id TEXT PRIMARY KEY, prescr
 CREATE TABLE IF NOT EXISTS css_test (id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL, t400_s INTEGER NOT NULL,
   t200_s INTEGER NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS swim_fact (activity_id TEXT PRIMARY KEY, watch_worn INTEGER, water_temp_c REAL, temp_source TEXT, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS health_report (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, day TEXT NOT NULL, status TEXT NOT NULL,
+  data TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS insight (id INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT NOT NULL, kind TEXT NOT NULL, day TEXT NOT NULL, topic TEXT NOT NULL,
+  text TEXT NOT NULL, basis TEXT NOT NULL, confidence TEXT NOT NULL, report_ids TEXT NOT NULL, for_roles TEXT NOT NULL,
+  closed_at TEXT, closed_reason TEXT, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS page_address (page TEXT PRIMARY KEY, slug TEXT NOT NULL, url TEXT NOT NULL);
 `;
@@ -47,6 +66,8 @@ type Row = Record<string, any>;
 export function openRecords(file: string): RecordsStore {
   ensureDir(dirname(file));
   const db = new DatabaseSync(file);
+  // A deleted health report must leave no readable bytes in the file.
+  db.exec('PRAGMA secure_delete = ON');
   db.exec(SCHEMA);
   // Databases made before the athlete's own words were stored have no such column.
   if (!(db.prepare('PRAGMA table_info(session_account)').all() as { name: string }[]).some((c) => c.name === 'felt')) db.exec("ALTER TABLE session_account ADD COLUMN felt TEXT NOT NULL DEFAULT ''");
@@ -54,6 +75,18 @@ export function openRecords(file: string): RecordsStore {
   privateFile(file);
   const toNote = (r: Row): Note => ({ id: Number(r.id), kind: r.kind, day: r.day, text: r.text, createdAt: r.created_at });
   const toGoal = (r: Row): Goal => ({ id: Number(r.id), title: r.title, day: r.day ?? null, details: r.details, sendoffs: JSON.parse(r.sendoffs ?? '[]'), createdAt: r.created_at });
+  const toReport = (r: Row): HealthReport => ({ ...(JSON.parse(r.data) as HealthReportData), id: Number(r.id), status: r.status, createdAt: r.created_at });
+  const reportOf = (id: number): HealthReport | null => {
+    const r = db.prepare('SELECT * FROM health_report WHERE id = ?').get(id) as Row | undefined;
+    return r ? toReport(r) : null;
+  };
+  const toInsight = (r: Row): Insight => ({ id: Number(r.id), role: r.role, kind: r.kind, day: r.day, topic: r.topic, text: r.text, basis: r.basis, confidence: r.confidence,
+    reportIds: JSON.parse(r.report_ids), forRoles: JSON.parse(r.for_roles), closedAt: r.closed_at ?? null, closedReason: r.closed_reason ?? null, createdAt: r.created_at });
+  const insightOf = (id: number): Insight => toInsight(db.prepare('SELECT * FROM insight WHERE id = ?').get(id) as Row);
+  const tx = <T>(f: () => T): T => {
+    db.exec('BEGIN IMMEDIATE');
+    try { const x = f(); db.exec('COMMIT'); return x; } catch (e) { db.exec('ROLLBACK'); throw e; }
+  };
   const toFact = (r: Row): SwimFact => ({ activityId: r.activity_id, watchWorn: r.watch_worn === null ? null : r.watch_worn === 1,
     waterTempC: r.water_temp_c ?? null, tempSource: r.temp_source ?? null, createdAt: r.created_at });
   const factOf = (id: string): SwimFact | null => {
@@ -124,6 +157,36 @@ export function openRecords(file: string): RecordsStore {
     swimFacts() {
       return new Map((db.prepare('SELECT * FROM swim_fact').all() as Row[]).map((r) => [r.activity_id as string, toFact(r)]));
     },
+    addReport(d) {
+      const res = db.prepare("INSERT INTO health_report (kind, day, status, data, created_at) VALUES (?,?,'draft',?,?)").run(d.kind, d.day, JSON.stringify(d), new Date().toISOString());
+      return reportOf(Number(res.lastInsertRowid))!;
+    },
+    saveReport(id, d, status) {
+      const res = db.prepare('UPDATE health_report SET kind = ?, day = ?, status = ?, data = ? WHERE id = ?').run(d.kind, d.day, status, JSON.stringify(d), id);
+      if (Number(res.changes) === 0) throw new Error(`No health report with id ${id}`);
+      return reportOf(id)!;
+    },
+    report: reportOf,
+    reports: () => (db.prepare('SELECT * FROM health_report ORDER BY day DESC, id DESC').all() as Row[]).map(toReport),
+    deleteReport(id) {
+      return tx(() => {
+        const tied = (db.prepare('SELECT * FROM insight').all() as Row[]).map(toInsight).filter((x) => x.reportIds.includes(id));
+        for (const x of tied) db.prepare('DELETE FROM insight WHERE id = ?').run(x.id);
+        return { removed: Number(db.prepare('DELETE FROM health_report WHERE id = ?').run(id).changes) > 0, insights: tied.length };
+      });
+    },
+    addInsight(x) {
+      const res = db.prepare('INSERT INTO insight (role, kind, day, topic, text, basis, confidence, report_ids, for_roles, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+        .run(x.role, x.kind, x.day, x.topic, x.text, x.basis, x.confidence, JSON.stringify(x.reportIds), JSON.stringify(x.forRoles), new Date().toISOString());
+      return insightOf(Number(res.lastInsertRowid));
+    },
+    closeInsight(id, reason) {
+      const res = db.prepare('UPDATE insight SET closed_at = ?, closed_reason = ? WHERE id = ? AND closed_at IS NULL').run(new Date().toISOString(), reason, id);
+      if (Number(res.changes) === 0) throw new Error(`No open insight with id ${id}`);
+      return insightOf(id);
+    },
+    insights: (closed = false) => (db.prepare(`SELECT * FROM insight ${closed ? '' : 'WHERE closed_at IS NULL'} ORDER BY day DESC, id DESC`).all() as Row[]).map(toInsight),
+    tx,
     setSetting(key, value) {
       db.prepare('INSERT INTO setting (key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, value);
     },

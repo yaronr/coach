@@ -1,13 +1,74 @@
 # coach
 
-A personal AI coach that runs in your own AI app. It reads your Garmin
-data on your own computer, reviews your sessions and plans your training.
+**Not just a swim coach. A whole team that works toward your goal.
+Your data stays safe on your computer.**
+
+Coach runs inside the AI app that you already use, such as Claude or
+Codex. It reads your real training from Garmin, on your own computer.
 Swimming comes first.
+
+## Your team
+
+| Professional | What they do for you |
+|---|---|
+| **Head coach** | Knows your goals, joins the views of the team and talks to you |
+| **Swim coach** | Reviews your swims rep by rep and gives you one thing to change next time |
+| **Physiologist** | Follows your threshold pace, heart rate, HRV, sleep and recovery |
+| **Test lab physiologist** | Compares your exercise tests from year to year |
+| **Blood test analyst** | Follows your blood results next to your training |
+| **Open-water specialist** | Looks at long swims, stops, stroke rate and water temperature |
+| **Safety officer** | Can stop any advice, and no one on the team can overrule it |
+
+They share what they learn. What the blood test analyst sees can change
+what the swim coach suggests. You do not manage seven experts: you talk to
+one head coach.
+
+The team members are AI roles, not people. There is no doctor on the team.
+
+## Why it is different
+
+- **It knows your training.** A general chatbot knows only what you type.
+  Coach reads your sessions, sleep and recovery, and your strength work too.
+- **It sees the whole picture.** Swims, sleep, blood tests and exercise
+  tests usually sit in separate apps and drawers. Here one team reads them
+  together.
+- **It remembers every year.** Ask for your trend since your first Garmin
+  swim, for each month, quarter or year.
+- **It listens first.** Before it gives a view on a swim, it asks what you
+  swam and how it felt. Then it compares your words with the numbers.
+- **It measures you against your goal.** It shows how your recent swims
+  compare with the pace and the send-offs that your goal needs.
+- **It compares you with you.** Your own history is the yardstick, not an
+  average athlete.
+- **It is honest.** Code does the calculations, not the AI. When
+  there is not enough data, it says so.
+- **It puts safety first.** It does not push you through chest symptoms or
+  shoulder pain, and it does not clear a doctor's finding.
+- **Your data stays safe on your computer.** Your training history and your
+  saved test results are in a folder on your own computer. There is no coach
+  account and no coach server in the cloud. Your AI app sees what you discuss
+  in the chat: see [Privacy and limits](#privacy-and-limits).
+- **It is free for personal use.** You need only your AI app and a Garmin
+  account.
+
+## Try asking
+
+- "How was my swim today?"
+- "Am I on track for my goal?"
+- "How did my swimming change since 2020?"
+- "Here is my blood test. What should I ask my doctor?"
+- "Here are my exercise tests from this year and last year. What changed?"
+- "I slept badly this week. Should I still swim hard tomorrow?"
+
+## Privacy and limits
 
 - Your training data stays on your computer, in the folder `.coach` in
   your home folder. Nothing goes to a server of this project.
 - What you discuss with the coach goes to the company that runs your AI
   app (for example Anthropic, OpenAI or Google), like any other chat.
+- A health report that you attach to the chat also goes to that company.
+  Cover your name and ID number first if you do not want that. The values
+  that the coach saves stay on your computer.
 - Once a day the coach asks GitHub if there is a new version. This sends
   none of your data, and you can turn it off.
 - Not medical advice.
@@ -31,8 +92,24 @@ The coach has two parts. Install both.
 
 | Part | What it does |
 |---|---|
-| **Coach server** (an MCP server) | Reads your Garmin data, keeps it on your computer, and gives the AI app 29 coaching tools. |
-| **Coach skills** (8 folders with a `SKILL.md` file) | Teach the AI app how to coach: reviews, plans, open water and safety rules. |
+| **Coach server** (an MCP server) | Reads your Garmin data, keeps it on your computer, and gives the AI app 36 coaching tools. |
+| **Coach skills** (12 folders with a `SKILL.md` file) | Teach the AI app to work as your coaching team. |
+
+## Blood tests and exercise tests
+
+Attach the report (PDF, scan or photo) to the chat and say, for example,
+"here is my blood test". The coach then:
+
+1. Reads the values and shows them to you. You check them against the
+   report. Nothing counts before you say that the values are right.
+2. Shows what is outside the range printed on your report, and the remarks
+   of your doctor. The coach never diagnoses. Only your doctor clears a
+   finding.
+3. Compares the values with your older reports and with your training.
+4. Saves what each professional of the team concludes, so the others use it.
+
+If the app cannot open the file, for example from a cloud folder, copy the
+file to your desktop and attach that copy.
 
 ## Install
 
@@ -102,7 +179,7 @@ You then need two paths. Replace `<you>` with your user name:
 Use the full path, as in the table. A path that starts with `~` does not
 work in most config files. In a JSON file on Windows, write each `\` as `\\`.
 
-**Skills for most apps:** copy the 8 folders inside `plugin/skills/` (for
+**Skills for most apps:** copy the 12 folders inside `plugin/skills/` (for
 example `coach`, `coach-safety`) into the folder `.agents/skills` in your
 home folder. Create the folder if it does not exist. Codex, Gemini CLI,
 VS Code with Copilot and Goose read skills from there.
@@ -154,7 +231,7 @@ one configuration, so one setup covers all of them.
    gemini skills install /Users/<you>/coach-main/plugin/skills/coach --scope user
    ```
 
-   Do this once for each of the 8 skill folders.
+   Do this once for each of the 12 skill folders.
 3. Type `gemini mcp list` to check. Gemini CLI connects the server only in a
    folder that you trust.
 

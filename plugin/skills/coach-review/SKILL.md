@@ -5,7 +5,7 @@ description: Use after a new swim, or when the athlete talks about a swim, to re
 
 # Review a swim
 
-Give no view before the athlete says what was swum and how it felt.
+Role: `swim_coach`. Give no view before the athlete says what was swum and how it felt.
 
 ## 1. Read the data
 Call `swim_review` (`activity_id` for an older swim). Read `notes`: they mark guide-only numbers. Open water: read `swim.openWater` and load `coach-open-water`.

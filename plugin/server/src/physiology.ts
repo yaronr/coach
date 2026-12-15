@@ -21,7 +21,7 @@ export const PHYSIOLOGY_NOTES = [
   'Strokes are counted on the watch arm only.',
   'CSS comes only from a real 400 m + 200 m test. Without a test, css is null. Never estimate it from training reps.',
   'Open-water swims are not in these numbers.',
-  'VO2 max, lactate threshold, beat-to-beat heart data and raw motion data are not available from the watch for swimming.',
+  'VO2 max, lactate threshold, beat-to-beat heart data and raw motion data are not available from the watch for swimming. A lab test can hold some of them: see health_reports.',
 ];
 
 export interface Week { week: string; lengths: number; pace100S: number | null; strokesPerLength: number | null; strokeRate: number | null; swolf: number | null }

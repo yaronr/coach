@@ -49,7 +49,7 @@ export function deleteAll(root: string, confirm: string): void {
 }
 
 /** Sync progress keys that rebuild copies from the old analyzed.db. */
-const KEPT_META = ['last_sync', 'wellness_sync', 'wellness_pending', 'summary_back'] as const;
+const KEPT_META = ['last_sync', 'wellness_sync', 'wellness_pending', 'summary_back', 'full_history_from'] as const;
 /** Meta key prefixes that rebuild copies: Garmin Connect set summaries (no raw file holds them) and the remote id mapping of synced activities. */
 const KEPT_PREFIXES = ['exsum:', 'remote:', 'remote_of:'] as const;
 

@@ -61,11 +61,12 @@ function signal(rows: WellnessDay[], key: Key, today: string, text?: (n: number)
 }
 
 /** HRV, resting heart rate and sleep of the last days, each compared with the athlete's own earlier weeks. */
-export function bodySignals(a: AnalyzedStore, r: RecordsStore, now: Date, days = 28): object {
+export function bodySignals(a: AnalyzedStore, r: RecordsStore, now: Date, days = 28, range?: { from: string; to: string }): object {
   const today = localDay(now.toISOString(), null, zoneOf(r));
   const from = [addDays(today, -BASELINE_FROM - 1), addDays(weekStart(addDays(today, -1)), -7 * (TREND_WEEKS - 1)), addDays(weekStart(today), -7 * (TREND_WEEKS - 1)), addDays(today, -(days - 1))].sort()[0]!;
   const rows = a.wellness(from, today);
-  const list = rows.filter((x) => x.day >= addDays(today, -(days - 1))).sort((x, y) => y.day.localeCompare(x.day))
+  // An older range changes the list only. The signals always describe today.
+  const list = (range ? a.wellness(range.from, range.to) : rows.filter((x) => x.day >= addDays(today, -(days - 1)))).sort((x, y) => y.day.localeCompare(x.day))
     .map((x) => ({ day: x.day, hrvMs: x.hrvMs, restingHr: x.restingHr, sleepH: x.sleepH, ...(x.sleepH !== null ? { sleepHText: fmtHours(x.sleepH) } : {}), bodyBattery: x.bodyBattery,
       steps: x.steps, intensityMin: x.intensityMin, stressAvg: x.stressAvg, ...(x.day === today ? { partial: true } : {}) }));
   // Steps, intensity minutes and stress grow during the day: every window of these signals ends yesterday, so today's partial value is not in them.

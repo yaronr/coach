@@ -12,8 +12,10 @@ export const ACTIVITY_NOTES = {
   detail: 'For the sets, exercises, laps and running form of one session, call activity_detail with its id.',
 };
 
-/** Coach judgement: the list shows at most 200 rows. Weeks and types are computed on all rows of the window. */
-const MAX_LIST = 200;
+/** One answer lists at most 200 rows; `offset` gives the next ones. Weeks and types are computed on all rows of the window. */
+export const MAX_LIST = 200;
+/** A longer window has no week table: the tool `history` has months, quarters and years. */
+const MAX_WEEK_DAYS = 366;
 
 const SPORT_TYPE: Record<Exclude<Sport, 'other'>, string> = { swim_pool: 'pool swim', swim_open: 'open-water swim', strength: 'strength', run: 'run', ride: 'ride' };
 const OTHER_BY_GROUP: Record<string, string> = { walking: 'walk', hiking: 'hike', kayaking: 'kayak', swimming: 'swim' };
@@ -36,10 +38,10 @@ const byTime = (m: Map<string, { sessions: number; timerS: number }>) =>
   [...m].map(([type, v]) => ({ type, ...v })).sort((x, y) => y.timerS - x.timerS || x.type.localeCompare(y.type));
 
 /** Every activity of the last days, all sports, with the time per week and per type. */
-export function activities(a: AnalyzedStore, r: RecordsStore, now: Date, days = 28, sport?: string): object {
+export function activities(a: AnalyzedStore, r: RecordsStore, now: Date, days = 28, sport?: string, range?: { from: string; to: string }, offset = 0): object {
   const zone = zoneOf(r);
   const today = localDay(now.toISOString(), null, zone);
-  const from = addDays(today, -(days - 1));
+  const from = range?.from ?? addDays(today, -(days - 1)), to = range?.to ?? today;
   const want = sport?.trim().toLowerCase();
   const rows = a.activities({}).filter((x) => !x.deletedAt)
     .map((x) => {
@@ -48,12 +50,13 @@ export function activities(a: AnalyzedStore, r: RecordsStore, now: Date, days = 
       const off = x.sport === 'swim_open' && r.swimFact(x.id)?.watchWorn === false;
       return { x, type, day: localDay(x.startUtc, x.utcOffsetMin, zone), avgHr: off ? null : x.avgHr, load: off ? null : x.load };
     })
-    .filter((y) => y.day >= from && y.day <= today && (!want || y.x.sport.toLowerCase() === want || y.type === want))
+    .filter((y) => y.day >= from && y.day <= to && (!want || y.x.sport.toLowerCase() === want || y.type === want))
     .sort((p, q) => q.x.startUtc.localeCompare(p.x.startUtc));
-  const list = rows.slice(0, MAX_LIST).map((y) => ({ id: y.x.id, day: y.day, start: startOf(y.x.startUtc, y.x.utcOffsetMin, zone), sport: y.x.sport, type: y.type,
+  const list = rows.slice(offset, offset + MAX_LIST).map((y) => ({ id: y.x.id, day: y.day, start: startOf(y.x.startUtc, y.x.utcOffsetMin, zone), sport: y.x.sport, type: y.type,
     timerS: y.x.timerS, distanceKm: y.x.distanceM === null ? null : y.x.distanceM / 1000, avgHr: y.avgHr, load: y.load }));
   const weeks = [];
-  for (let ws = weekStart(from); ws <= weekStart(today); ws = addDays(ws, 7)) {
+  const longRange = daysBetween(from, to) > MAX_WEEK_DAYS;
+  if (!longRange) for (let ws = weekStart(from); ws <= weekStart(to); ws = addDays(ws, 7)) {
     const inWeek = rows.filter((y) => y.day >= ws && y.day <= addDays(ws, 6));
     const m = new Map<string, { sessions: number; timerS: number }>();
     for (const y of inWeek) { const v = m.get(y.type) ?? { sessions: 0, timerS: 0 }; v.sessions++; v.timerS += y.x.timerS; m.set(y.type, v); }
@@ -68,5 +71,6 @@ export function activities(a: AnalyzedStore, r: RecordsStore, now: Date, days = 
     all.set(y.type, v);
   }
   const byType = [...all].map(([type, v]) => ({ type, ...v, daysSince: daysBetween(v.lastDay, today) })).sort((x, y) => y.timerS - x.timerS || x.type.localeCompare(y.type));
-  return round({ today, from, list, list_total: rows.length, weeks, byType, notes: [ACTIVITY_NOTES.load, ACTIVITY_NOTES.strength, ACTIVITY_NOTES.check, ACTIVITY_NOTES.detail] });
+  const next = offset + list.length < rows.length ? offset + list.length : null;
+  return round({ today, from, to, list, list_total: rows.length, ...(next !== null ? { next_offset: next } : {}), weeks: longRange ? null : weeks, byType, notes: [...(longRange ? ['This range is longer than a year, so it has no week table. For trends use history.'] : []), ACTIVITY_NOTES.load, ACTIVITY_NOTES.strength, ACTIVITY_NOTES.check, ACTIVITY_NOTES.detail] });
 }

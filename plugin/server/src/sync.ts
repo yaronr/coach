@@ -18,12 +18,31 @@ export type SyncResult = { mode: 'api' | 'export_only'; added: number; duplicate
 
 const WINDOW_DAYS = 7;
 const MAX_WAIT_S = 40;
-/** Coach judgement: the daily activity numbers of the last two years are loaded; 6 requests per sync stay well under Garmin's 100 requests per minute. */
+/** The daily activity numbers are loaded back to the first stored activity, and at least two years; 6 requests per sync stay well under Garmin's 100 requests per minute. */
 const BACKFILL_DAYS = 730, MAX_BACK_CHUNKS = 6, CHUNK_DAYS = 28;
 const DAY_MS = 86400000;
 const day = (d: Date) => d.toISOString().slice(0, 10);
 /** Coach judgement: a stored Garmin Connect set summary is at most 8 KB; a longer one is skipped. */
 const MAX_EXSUM_BYTES = 8192;
+
+/**
+ * Asks the next syncs for the sleep, HRV and resting heart rate of every day from the first activity to the first night that is stored.
+ * Garmin limits the speed (3 requests a day of history), so this runs only when the athlete asks. Returns the number of days that were added.
+ */
+export function wantFullHistory(store: AnalyzedStore, today: string): number {
+  const first = store.activities({})[0]?.startUtc.slice(0, 10);
+  if (first === undefined) return 0;
+  const night = store.wellness('0000-01-01', today).find((w) => w.sleepH !== null || w.hrvMs !== null)?.day ?? today;
+  const [pFrom, pTo] = (store.meta('wellness_pending') || '').split('..');
+  // The days that Garmin already answered with nothing are not asked again.
+  const asked = store.meta('full_history_from');
+  if (asked && asked <= first) return pFrom && pTo ? daysBetween(pFrom, pTo) + 1 : 0;
+  const to = [addDays(night, -1), ...(pTo ? [pTo] : [])].sort().at(-1)!, from = [first, ...(pFrom ? [pFrom] : [])].sort()[0]!;
+  if (from > to) return 0;
+  store.setMeta('wellness_pending', `${from}..${to}`);
+  store.setMeta('full_history_from', first);
+  return daysBetween(from, to) + 1;
+}
 
 /** Garmin Connect's set summary of each listed activity, as meta `exsum:<remoteId>`. It is overwritten each sync (the athlete may rename exercises). A store error is ignored. */
 function storeExerciseSummaries(store: AnalyzedStore, listed: Awaited<ReturnType<Provider['list']>>): void {
@@ -144,7 +163,8 @@ async function syncWith(root: string, provider: Provider | null, now: Date, stor
   const daysLeft = days.slice(wellness.length);
   const wellnessProblem: SyncProblem = stop;
   // Older days: steps, intensity minutes and stress only. A stop here ends the backfill and nothing else: no problem, no `left`.
-  const floor = addDays(toDay, -BACKFILL_DAYS);
+  const oldest = store.activities({})[0]?.startUtc.slice(0, 10), twoYears = addDays(toDay, -BACKFILL_DAYS);
+  const floor = oldest !== undefined && oldest < twoYears ? oldest : twoYears;
   let back = store.meta('summary_back') || toDay;
   const startBack = back;
   const backRows: WellnessDay[] = [];

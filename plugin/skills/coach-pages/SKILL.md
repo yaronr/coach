@@ -10,7 +10,7 @@ description: Use to render and publish the coach dashboard, profile and review p
 3. The local page is always current after `render_page`. `open_pages` shows it.
 4. Publish to claude.ai like this. The result holds `path` and maybe `address`.
    - `address` is set (the page was published before): republish the file at `path` unchanged, with the artifact publish-from-files tool, right away. The published page must never be older than the local page.
-   - No `address`: offer to publish once. Say in the offer: (a) the page is private to the athlete's own Claude account, (b) the profile page shows age and care points (health notes), (c) after a yes, the coach keeps that page current after each change without asking again. On yes, publish the file at `path` unchanged. Then call `set_page_address` with `page`, `slug` and `url`.
+   - No `address`: offer to publish once. Say in the offer: (a) the page is private to the athlete's own Claude account, (b) the profile page shows your last five health notes, word for word, (c) after a yes, the coach keeps that page current after each change without asking again. On yes, publish the file at `path` unchanged. Then call `set_page_address` with `page`, `slug` and `url`.
    - A yes is a standing consent for that page. When `address` is set, republish right away. If the athlete says stop, do not republish that page.
    One address per page (`dashboard`, `profile`, `review`).
    - `set_page_address` returns `render_again`, a list of pages. Render and republish those pages, so their links are current.
@@ -21,4 +21,4 @@ description: Use to render and publish the coach dashboard, profile and review p
    - Never ask the athlete to add a folder, edit a setting or run a command.
    - If that also fails, or publishing fails for another reason, show the content of the page in chat and say the publish failed.
 
-Written fields are short and plain. They hold no heart-rate or pace lists and no name of a person or a health condition.
+Written fields are short and plain. They hold no heart-rate or pace lists and no name of a person, health condition or lab value.

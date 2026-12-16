@@ -58596,7 +58596,7 @@ function defaultKeyStore(env = process.env, platform = process.platform) {
 }
 
 // src/version.ts
-var VERSION2 = "0.6.0";
+var VERSION2 = "0.6.1";
 
 // src/updatecheck.ts
 var RELEASES_API = "https://api.github.com/repos/yaronr/coach/releases/latest";

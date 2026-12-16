@@ -17,7 +17,7 @@ const SKILLS: Record<string, string[]> = {
     'one step at a time', 'Windows', 'disconnect_garmin', 'key_rejected'],
   'coach-pages': ['render_page', 'every_session', 'set_page_address', 'unchanged', 'publish-from-files', 'Never edit a number', 'show the content of the page in chat', 'readiness_next', 'address', 'right away', 'offer to publish once', 'page_html', 'character for character', 'Never ask the athlete to add a folder', 'keeps its stored text'],
   'coach-review': ['swim_review', 'record_swim_account', 'open question', 'score', 'felt', 'coach-safety', 'readiness_next', 'next_time', 'arithmetic', 'Never guess it', 'before the athlete answers', 'Never convert seconds', 'splits', 'sendoffs'],
-  'coach-open-water': ['open_water', 'swim_review', 'coach-safety', 'never do arithmetic', 'never give a verdict', 'never say the athlete is ready for cold', 'record_swim_facts', 'cold_exposure', 'at_or_below_c', 'counted', 'tempSource', 'never guess a temperature', 'not a measure of acclimation', 'never give a score', 'never prescribe'],
+  'coach-open-water': ['open_water', 'swim_review', 'coach-safety', 'never do arithmetic', 'never give a verdict', 'never say the athlete is ready for cold', 'record_swim_facts', 'cold_exposure', 'at_or_below_c', 'counted', 'tempSource', 'never guess a temperature', 'not a measure of acclimation', 'never give a score', 'never prescribe', 'references/cold-water.md'],
   'coach-safety': ['Not medical advice.', 'Fever', 'no training', 'stop the work that hurts', 'Never diagnose', 'open_findings', 'Only a doctor clears a finding', 'doctorSaid', 'record_note', 'update_health_report', 'never clears a cold', 'Never advise a medicine'],
   'coach-team': ['team_notes', 'record_insight', 'one voice', 'no doctor on the team', 'basis', 'confidence', 'for_roles', 'question_for_doctor', 'replaces', '`safety` wins'],
   'coach-health-report': ['record_health_report', 'update_health_report', 'remove_health_report', 'coach-safety', 'all pages', 'Never convert', 'range from memory', 'word for word', 'read_again', 'unknown_rows', 'ended_insights', 'Never guess', "only after the athlete's yes", 'names, ID numbers or birth dates', 'company that runs this AI app', 'conditions'],
@@ -82,4 +82,13 @@ test('every reference file is named in its skill, and every source in it has an 
       expect(used.size).toBeGreaterThan(10);
     }
   }
+});
+
+test('the cold-water reference explains and never sets a limit', () => {
+  const text = readFileSync(join(skillsDir, 'coach-open-water', 'references', 'cold-water.md'), 'utf8');
+  expect(text).toContain('The coach never prescribes time or temperature for a cold swim.');
+  expect(text).toContain('Never tell an athlete to gain fat');
+  const body = text.replace(/^\[[a-z0-9-]+\]: .*$/gm, '');
+  expect(body).not.toMatch(/\d\s*(°|º|C\b|F\b|degrees)/); // no water temperature
+  expect(body).not.toMatch(/\d\s*(min|minutes|h|hours)\b/); // no duration
 });

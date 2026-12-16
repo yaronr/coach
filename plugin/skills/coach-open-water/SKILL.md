@@ -31,7 +31,8 @@ Role: `open_water`. Load `coach-safety` BEFORE any advice on cold, long duration
 - Use `cold_exposure`. Give `at_or_below_c` only when the athlete names a temperature.
 - It is a record of logged swims. It is not a measure of acclimation.
 - Quote the counts, the time per band, `daysSince` and the longest swim with its source.
-- Read `notes` to the athlete when the athlete asks what the record means.
+- Read `notes` when the athlete asks what the record means.
+- Before you explain cold, read `references/cold-water.md`. Name the source. It sets no limits.
 - Never give a score, a percentage, a status such as acclimatised or on track, or a decay time.
 - Never say that more cold swims make the athlete safer.
 - Never prescribe time or temperature. Follow `coach-safety`.

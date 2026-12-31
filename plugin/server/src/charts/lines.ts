@@ -5,11 +5,16 @@ export interface LineOpts extends ChartHead {
   yMin: number; yMax: number; yTicks: number[]; tickFmt?: (t: number) => string;
   band?: [number, number] | null;
   goal?: { v: number; label: string } | null;
+  /** An optional second series on the same axis, drawn in the second colour. */
+  second?: { pts: (number | null)[]; tips: string[] } | null;
+  /** An optional third series, drawn as a dashed grey line. */
+  third?: { pts: (number | null)[]; tips: string[] } | null;
   legend: { cls: string; text: string }[];
-  table: { head: string[]; rows: (string | number)[][] };
+  /** Null when the page shows the same numbers in its own table. */
+  table: { head: string[]; rows: (string | number)[][] } | null;
 }
 
-/** One series, right-side axis, optional normal band and goal line. A null point breaks the line. */
+/** One series (or two on the same axis), right-side axis, optional normal band and goal line. A null point breaks the line. */
 export function lineChart(o: LineOpts): string {
   const y = scale(o.yMin, o.yMax), x = xs(o.pts.length);
   let inner = '';
@@ -24,6 +29,14 @@ export function lineChart(o: LineOpts): string {
   o.pts.forEach((v, i) => {
     if (v !== null && i !== lastI && (o.pts[i - 1] ?? null) === null && (o.pts[i + 1] ?? null) === null) inner += `<circle class="dot" cx="${f1(x(i))}" cy="${f1(y(v))}" r="4"/>`;
   });
-  inner += polylines(x, y, o.pts) + dots(x, y, o.pts, o.tips) + endDot(x, y, o.pts) + xlab(x, o.xLabels);
+  inner += polylines(x, y, o.pts) + dots(x, y, o.pts, o.tips) + endDot(x, y, o.pts);
+  const extra = (s: { pts: (number | null)[]; tips: string[] }, n: 2 | 3) => {
+    const p = s.pts, last = p.reduce((m: number, v, i) => (v === null ? m : i), -1);
+    return polylines(x, y, p, `ln${n}`) + p.map((v, i) => (v === null || (i !== last && ((p[i - 1] ?? null) !== null || (p[i + 1] ?? null) !== null)) ? ''
+      : `<circle class="dot${n}" cx="${f1(x(i))}" cy="${f1(y(v))}" r="${i === last ? 4.5 : 4}"/>`)).join('') + dots(x, y, p, s.tips);
+  };
+  if (o.second) inner += extra(o.second, 2);
+  if (o.third) inner += extra(o.third, 3);
+  inner += xlab(x, o.xLabels);
   return chartCard(o, inner, o.legend.map((k) => key(k.cls, k.text)).join(''), o.table);
 }

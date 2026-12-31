@@ -57,8 +57,8 @@ export const key = (cls: string, text: string) => `<span class="key"><i class="$
 
 export interface ChartHead { id: string; title: string; chip?: { kind: ChipKind; text: string }; value: string; unit: string }
 
-export function chartCard(h: ChartHead, inner: string, legend: string, table: { head: string[]; rows: (string | number)[][] }): string {
-  const tb = '<details class="tbl"><summary>Numbers</summary><table><thead><tr>' +
+export function chartCard(h: ChartHead, inner: string, legend: string, table: { head: string[]; rows: (string | number)[][] } | null): string {
+  const tb = !table ? '' : '<details class="tbl"><summary>Numbers</summary><table><thead><tr>' +
     table.head.map((c) => `<th scope="col">${esc(c)}</th>`).join('') + '</tr></thead><tbody>' +
     table.rows.map((r) => '<tr>' + r.map((c) => `<td>${esc(String(c))}</td>`).join('') + '</tr>').join('') + '</tbody></table></details>';
   return `<article class="card chart"><header><h3 id="${esc(h.id)}">${esc(h.title)}</h3>${h.chip ? chip(h.chip.kind, h.chip.text) : ''}` +

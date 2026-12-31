@@ -2,13 +2,15 @@ import type { Activity, Length } from '../types.js';
 import { NOISY } from './css.js';
 import { addDays, localDay, weekStart } from './time.js';
 
-const isSwim = (a: Activity) => !a.deletedAt && (a.sport === 'swim_pool' || a.sport === 'swim_open');
+export type SwimSport = 'swim_pool' | 'swim_open';
+/** A swim of either type, or of one type when `only` is given. */
+const isSwim = (only?: SwimSport) => (a: Activity) => !a.deletedAt && (only ? a.sport === only : a.sport === 'swim_pool' || a.sport === 'swim_open');
 const round1 = (x: number) => Math.round(x * 10) / 10;
 
-export function weeklySwimKm(acts: Activity[], today: string, zone: string, weeks: number): { week: string; km: number; partial: boolean }[] {
+export function weeklySwimKm(acts: Activity[], today: string, zone: string, weeks: number, only?: SwimSport): { week: string; km: number; partial: boolean }[] {
   const cur = weekStart(today);
   const sums = new Map<string, number>();
-  for (const a of acts.filter(isSwim)) {
+  for (const a of acts.filter(isSwim(only))) {
     const w = weekStart(localDay(a.startUtc, a.utcOffsetMin, zone));
     sums.set(w, (sums.get(w) ?? 0) + (a.distanceM ?? 0) / 1000);
   }
@@ -20,9 +22,9 @@ export function weeklySwimKm(acts: Activity[], today: string, zone: string, week
   return out;
 }
 
-export function longestSwimByMonth(acts: Activity[], today: string, zone: string, months: number): { month: string; hours: number | null }[] {
+export function longestSwimByMonth(acts: Activity[], today: string, zone: string, months: number, only?: SwimSport): { month: string; hours: number | null }[] {
   const best = new Map<string, number>();
-  for (const a of acts.filter(isSwim)) {
+  for (const a of acts.filter(isSwim(only))) {
     const m = localDay(a.startUtc, a.utcOffsetMin, zone).slice(0, 7);
     best.set(m, Math.max(best.get(m) ?? 0, a.timerS));
   }

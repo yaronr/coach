@@ -55,6 +55,16 @@ test('a swim at 23:30 local on Sunday counts in that week', () => {
     { week: '2027-04-05', km: 3.8, partial: false }, { week: '2027-04-12', km: 0, partial: true }]);
 });
 
+test('weekly km and longest swim can count one swim type only', () => {
+  const pool = act({ sport: 'swim_pool', day: '2027-04-13', distanceM: 2000, timerS: 3600, poolLengthM: 25 });
+  const sea = act({ sport: 'swim_open', day: '2027-04-13', distanceM: 5000, timerS: 7200 });
+  expect(weeklySwimKm([pool, sea], TODAY, ZONE, 1)).toEqual([{ week: '2027-04-12', km: 7, partial: true }]);
+  expect(weeklySwimKm([pool, sea], TODAY, ZONE, 1, 'swim_pool')).toEqual([{ week: '2027-04-12', km: 2, partial: true }]);
+  expect(weeklySwimKm([pool, sea], TODAY, ZONE, 1, 'swim_open')).toEqual([{ week: '2027-04-12', km: 5, partial: true }]);
+  expect(longestSwimByMonth([pool, sea], TODAY, ZONE, 1, 'swim_pool')).toEqual([{ month: '2027-04', hours: 1 }]);
+  expect(longestSwimByMonth([pool, sea], TODAY, ZONE, 1, 'swim_open')).toEqual([{ month: '2027-04', hours: 2 }]);
+});
+
 function loadActs(): Activity[] {
   return [
     act({ day: addDays(TODAY, -40), load: 50 }),

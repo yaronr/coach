@@ -66,6 +66,20 @@ export function addRepSwim(root: string, id: string, day: string, reps: number, 
   openAnalyzed(paths(root).analyzedDb).insertActivity(a, lengths);
 }
 
+/** A pool swim of long reps: one list per rep, with the seconds for each 100 m. */
+export function addPacedSwim(root: string, id: string, day: string, reps: number[][]): void {
+  const lengths: Length[] = [];
+  let timer = 0, idx = 0;
+  reps.forEach((parts, k) => {
+    for (const p of parts) for (let j = 0; j < 4; j++) { lengths.push({ activityId: id, idx: idx++, timerS: p / 4, strokes: 16 + k, stroke: 'freestyle', cadence: 30, active: true }); timer += p / 4; }
+    if (k < reps.length - 1) { lengths.push({ activityId: id, idx: idx++, timerS: 60, strokes: null, stroke: null, cadence: null, active: false }); timer += 60; }
+  });
+  const a: Activity = { id, source: 'garmin_export', startUtc: `${day}T08:00:00.000Z`, utcOffsetMin: 0, sport: 'swim_pool', rawSport: 'swim_pool',
+    deviceKey: 'test', timerS: timer, elapsedS: timer, distanceM: reps.flat().length * 100, poolLengthM: 25, avgHr: 135, hrCoverage: 1, load: 50,
+    rawPath: `raw/${id}.fit`, calcVersion: CALC_VERSION, deletedAt: null };
+  openAnalyzed(paths(root).analyzedDb).insertActivity(a, lengths);
+}
+
 /** A pool swim of several blocks, [reps, metres] each, with a 20 s rest after every rep. Lengths take 30 s per 25 m. */
 export function addBlockSwim(root: string, id: string, day: string, blocks: [number, number, string?][]): void {
   const lengths: Length[] = [];

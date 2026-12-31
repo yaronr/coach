@@ -3,7 +3,8 @@ import { emptyChart, esc, type ChipKind } from '../charts/svg.js';
 import { readOpenWaterFile } from '../fit/openwater.js';
 import { openWaterReview, owTemp, owWatch, type OpenWater, type OwTempSource } from '../metrics/openwater.js';
 import { FADE_BAND_S } from '../metrics/readiness.js';
-import { fmtPace, sessionReview, type RepSet, type SessionReview } from '../metrics/reps.js';
+import { FEW_REPS, fewReps, fmtPace, fullSplits, samePace, sessionReview, type Rep, type RepSet, type SessionReview } from '../metrics/reps.js';
+import type { RecordsStore } from '../store/records.js';
 import type { Activity, SessionAccount } from '../types.js';
 import { dayShort, fmtHM, tile, type Ctx } from './context.js';
 
@@ -28,17 +29,23 @@ const isSwim = (a: Activity) => (a.sport === 'swim_pool' || a.sport === 'swim_op
 export const swimsNewestFirst = (acts: Activity[]): Activity[] =>
   acts.filter(isSwim).sort((x, y) => y.startUtc.localeCompare(x.startUtc));
 
-/** The swim of the setting 'review_activity' when it exists, else the newest swim. */
-export function pickSwim(c: Ctx): Activity | null {
-  const swims = swimsNewestFirst(c.acts), id = c.r.setting('review_activity');
-  return swims.find((a) => a.id === id) ?? swims[0] ?? null;
+/** The swim that the coach chose, and the newest swim at that time. */
+export const REVIEW_PIN = 'review_activity', REVIEW_PIN_NEWEST = 'review_newest';
+
+/** The swim that the coach chose, until a newer swim arrives. Then, or without a choice, the newest swim. */
+export function pickSwim(acts: Activity[], r: RecordsStore): Activity | null {
+  const swims = swimsNewestFirst(acts), newest = swims[0] ?? null;
+  // Older versions saved no newest swim, so their choice does not count.
+  if (!newest || r.setting(REVIEW_PIN_NEWEST) !== newest.id) return newest;
+  const id = r.setting(REVIEW_PIN);
+  return swims.find((a) => a.id === id) ?? newest;
 }
 
-/** Faster is up: the chart plots minus seconds, and the labels show the pace. */
+/** Seconds per 100 m on a normal axis: a slower pace is higher, like every other chart. */
 export function paceAxis(paces: number[]) {
   const lo = Math.floor((Math.min(...paces) - AXIS_ROOM_S) / AXIS_STEP_S) * AXIS_STEP_S;
   const hi = Math.ceil((Math.max(...paces) + AXIS_ROOM_S) / AXIS_STEP_S) * AXIS_STEP_S;
-  return { pts: paces.map((p) => -p), yMin: -hi, yMax: -lo, yTicks: [-hi, -(lo + hi) / 2, -lo], tickFmt: (t: number) => fmtPace(-t) };
+  return { pts: paces, yMin: lo, yMax: hi, yTicks: [lo, (lo + hi) / 2, hi], tickFmt: fmtPace };
 }
 
 /** A label for at most MAX_X_LABELS points. */
@@ -102,23 +109,102 @@ const MAX_SPLIT_ROWS = 12;
 function splitsHtml(set: RepSet): string {
   const withSplits = set.reps.filter((r) => r.splits && r.splits.length > 0);
   if (withSplits.length === 0 || set.reps.length > MAX_TABLE_REPS) return '';
-  const row = (r: (typeof withSplits)[number]) => `<div><dt>Rep ${r.n}</dt><dd>${r.splits!.map((x) => fmtPace(x.pace100S)).join(' · ')}</dd></div>`;
-  const more = withSplits.length > MAX_SPLIT_ROWS ? `<div><dt>and ${withSplits.length - MAX_SPLIT_ROWS} more</dt><dd></dd></div>` : '';
-  return `<article class="card info"><dl class="rows">${withSplits.slice(0, MAX_SPLIT_ROWS).map(row).join('')}${more}</dl><p class="hint">Pace per 100 m in each part of a rep</p></article>`;
+  const more = withSplits.length > MAX_SPLIT_ROWS ? `. ${withSplits.length - MAX_SPLIT_ROWS} more reps are not in this table` : '';
+  return splitTable('Rep', withSplits.slice(0, MAX_SPLIT_ROWS).map((r) => ({ name: `Rep ${r.n}`, r })), `Pace per 100 m in each part of a rep${more}`);
+}
+
+const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+/** "2nd 100 m" in a normal pool, "Part 2" when a part is not 100 m. */
+const partName = (rep: Rep, i: number) => (Math.round(rep.splits![i]!.distanceM) === 100 ? `${ordinal(i + 1)} 100 m` : `Part ${i + 1}`);
+/** Coach judgement: more parts than this go down the page, one row each, so the table fits a phone. */
+const MAX_PART_COLS = 5;
+const tableHtml = (head: string[], rows: string[][], hint: string) =>
+  '<article class="card info"><div class="tscroll" tabindex="0" role="region" aria-label="Numbers"><table class="nums"><thead><tr>' + head.map((h) => `<th scope="col">${esc(h)}</th>`).join('') + '</tr></thead><tbody>' +
+  rows.map((r) => '<tr>' + r.map((v, i) => (i === 0 ? `<th scope="row">${esc(v)}</th>` : `<td>${esc(v)}</td>`)).join('') + '</tr>').join('') +
+  `</tbody></table></div>${hint ? `<p class="hint">${esc(hint)}</p>` : ''}</article>`;
+
+/** One row for each rep, with a heading over every number. Few reps with many parts are turned: one column for each rep. */
+function splitTable(corner: string, reps: { name: string; r: Rep }[], hint: string): string {
+  const most = reps.reduce((m, x) => (x.r.splits!.length > m.splits!.length ? x.r : m), reps[0]!.r), parts = most.splits!.map((_, i) => partName(most, i).replace(/ 100 m$/, ' 100'));
+  const strokes = reps.some((x) => x.r.strokesPerLength !== null);
+  const cells = (r: Rep) => [...parts.map((_, i) => (r.splits![i] ? fmtPace(r.splits![i]!.pace100S) : '–')), fmtPace(r.timeS),
+    ...(strokes ? [r.strokesPerLength === null ? '–' : String(round(r.strokesPerLength, 1))] : [])];
+  const labels = [...parts, 'Total', ...(strokes ? ['Strokes per length'] : [])];
+  if (parts.length <= MAX_PART_COLS || reps.length > FEW_REPS) return tableHtml([corner, ...labels], reps.map((x) => [x.name, ...cells(x.r)]), hint);
+  const cols = reps.map((x) => cells(x.r));
+  const table = tableHtml([corner, ...reps.map((x) => x.name)], labels.map((l, i) => [l, ...cols.map((c) => c[i]!)]), hint);
+  return parts.length > MAX_SPLIT_ROWS ? `<details><summary>Numbers</summary>${table}</details>` : table;
+}
+
+/** Coach judgement: a line of splits needs at least 3 points to show a trend. */
+const MIN_SPLIT_POINTS = 3;
+const SERIES = ['k-line', 'k-line2', 'k-line3'];
+
+const paceRange = (lo: number, hi: number) => (fmtPace(lo) === fmtPace(hi) ? fmtPace(lo) : `${fmtPace(lo)} to ${fmtPace(hi)}`);
+
+/** One sentence on the pace inside the rep. Only full parts count, a short last part is too noisy. */
+export function splitFinding(rep: Rep): string {
+  const p = fullSplits(rep).map((x) => x.pace100S);
+  if (p.length < MIN_SPLIT_POINTS) return '';
+  const short = p.length < rep.splits!.length, start = p[0]!, end = p[p.length - 1]!;
+  const lo = Math.min(...p), hi = Math.max(...p), slow = p.indexOf(hi), atEnd = short ? 'in the last full part' : 'at the end';
+  if (hi - lo <= FADE_BAND_S) return `The pace stayed even, ${paceRange(lo, hi)} per 100 m.`;
+  if (hi - Math.min(start, end) <= FADE_BAND_S) return `The middle was the fastest part, ${fmtPace(lo)} at best, with ${fmtPace(start)} at the start and ${fmtPace(end)} ${atEnd}.`;
+  if (slow === p.length - 1) return `It got slower: ${fmtPace(start)} at the start, ${fmtPace(end)} ${atEnd}.`;
+  if (slow === 0) return `The start was the slowest part: ${fmtPace(start)}, then ${fmtPace(end)} ${atEnd}.`;
+  const name = partName(rep, slow);
+  return `${name.startsWith('Part') ? name : `The ${name}`} was the slowest at ${fmtPace(hi)}, and the ${short ? 'last full part' : 'end'} was ${fmtPace(end)}.`;
+}
+
+/** One to three equal swims side by side: a line for each swim, one table and one finding. */
+function fewSection(reps: Rep[]): string {
+  const r0 = reps[0]!, one = reps.length === 1, same = samePace(reps), dist = `${Math.round(r0.distanceM)} m`;
+  const names = reps.map((_, i) => (one ? dist : `${ordinal(i + 1)} ${dist}`));
+  const head = one ? `${dist}${strokeWord(r0.stroke)}` : `${reps.length} x ${dist}${strokeWord(r0.stroke)}${same ? '' : ', at different paces'}`;
+  const paces = reps.map((r) => r.pace100S), fast = paces.indexOf(Math.min(...paces)), best = reps[fast]!;
+  const near = Math.max(...paces) - paces[fast]! <= FADE_BAND_S;
+  const ties = names.filter((_, i) => fmtPace(paces[i]!) === fmtPace(paces[fast]!));
+  const split = splitFinding(best), top = reps.length === 2 ? 'faster' : 'fastest';
+  const finding = one ? split
+    : near ? `${reps.length === 2 ? 'Both' : `All ${reps.length}`} swims had almost the same pace, ${paceRange(paces[fast]!, Math.max(...paces))} per 100 m.`
+    : ties.length > 1 ? `The ${ties.join(' and the ')} were the fastest, ${fmtPace(paces[fast]!)} per 100 m.`
+    : split ? `In the ${names[fast]}, ${split.charAt(0).toLowerCase()}${split.slice(1)}`
+    : `The ${names[fast]} was the ${top}, ${fmtPace(paces[fast]!)} per 100 m.`;
+  const n = Math.max(...reps.map((r) => r.splits?.length ?? 0)), chart = Math.max(...reps.map((r) => fullSplits(r).length)) >= MIN_SPLIT_POINTS;
+  let body: string;
+  if (chart) {
+    const longest = reps.find((r) => r.splits!.length === n)!, ax = paceAxis(reps.flatMap((r) => r.splits!.map((x) => x.pace100S)));
+    const line = (i: number) => ({ pts: Array.from({ length: n }, (_, k) => reps[i]!.splits![k]?.pace100S ?? null),
+      tips: reps[i]!.splits!.map((x, k) => `${names[i]}, ${partName(reps[i]!, k)}: ${fmtPace(x.pace100S)}`) });
+    const ends = longest.splits!.reduce<number[]>((s, x) => [...s, (s[s.length - 1] ?? 0) + x.distanceM], []);
+    body = lineChart({
+      id: 'c-few-pace', title: 'Pace inside each swim', value: fmtPace(best.pace100S), unit: one ? 'per 100 m' : near || ties.length > 1 ? `per 100 m, the ${top} pace` : `per 100 m in the ${names[fast]}, the ${top} swim`,
+      ...line(0), second: reps[1] ? line(1) : null, third: reps[2] ? line(2) : null, xLabels: spreadLabels(n, (i) => `${Math.round(ends[i]!)} m`),
+      yMin: ax.yMin, yMax: ax.yMax, yTicks: ax.yTicks, tickFmt: ax.tickFmt,
+      legend: reps.map((r, i) => ({ cls: SERIES[i]!, text: `${names[i]} in ${fmtPace(r.timeS)}` })), table: null,
+    });
+    body = withFinding(body, finding) + splitTable(one ? 'Swim' : dist, reps.map((r, i) => ({ name: one ? dist : ordinal(i + 1), r })), 'Each part shows the pace per 100 m');
+  } else {
+    body = tableHtml(['Swim', 'Time', 'Pace per 100 m', 'Strokes per length'], reps.map((r, i) => [names[i]!, fmtPace(r.timeS), fmtPace(r.pace100S),
+      r.strokesPerLength === null ? '–' : String(round(r.strokesPerLength, 1))]), finding);
+  }
+  const rests = reps.slice(0, -1).filter((r) => r.restAfterS !== null).map((r) => fmtSec(r.restAfterS!));
+  return `<h2>${one ? 'Longest swim' : same ? 'Main set' : 'Main swims'}</h2><p class="big"><b>${esc(head)}</b></p><div class="stackg">${body}` +
+    (rests.length ? `<div class="tiles">${tile(rests.length > 1 ? 'Rests between swims' : 'Rest between swims', rests.join(' · '))}</div>` : '') + '</div>';
 }
 
 function mainSection(set: RepSet): string {
-  const head = `${set.reps.length} x ${set.distanceM} m${strokeWord(set.stroke)}`;
+  const head = `${set.reps.length} x ${Math.round(set.distanceM)} m${strokeWord(set.stroke)}`;
   return `<h2>Main set</h2><p class="big"><b>${esc(head)}</b></p><div class="grid2">${paceChart(set)}${splChart(set)}</div>${splitsHtml(set)}` +
     '<div class="tiles">' + tile('Rest', set.restS === null ? '–' : fmtSec(set.restS)) +
-    (set.cycleS === null ? '' : tile('Send-off', fmtPace(set.cycleS), esc('start every'))) + '</div>';
+    (set.cycleS === null || !samePace(set.reps) ? '' : tile('Send-off', fmtPace(set.cycleS), esc('start every'))) + '</div>';
 }
 
 /** Coach judgement: a longer list is cut, so the page stays short. */
 const MAX_BLOCKS = 30;
 function swamHtml(r: SessionReview): string {
   if (r.blocks.length < 2) return '';
-  const row = (b: SessionReview['blocks'][number]) => `<div><dt>${b.count} x ${b.distanceM} m${esc(strokeWord(b.stroke))}</dt><dd>${fmtPace(b.avgPace100S)}` +
+  const row = (b: SessionReview['blocks'][number]) => `<div><dt>${b.count} x ${Math.round(b.distanceM)} m${esc(strokeWord(b.stroke))}</dt><dd>${fmtPace(b.avgPace100S)}` +
     `<small>${b.restS === null ? 'per 100 m' : `per 100 m · rest ${fmtSec(b.restS)}`}</small></dd></div>`;
   const more = r.blocks.length > MAX_BLOCKS ? `<div><dt>and ${r.blocks.length - MAX_BLOCKS} more</dt><dd></dd></div>` : '';
   return `<h2>What the watch saw</h2><article class="card info"><dl class="rows">${r.blocks.slice(0, MAX_BLOCKS).map(row).join('')}${more}</dl></article>`;
@@ -211,13 +297,13 @@ function openWaterHtml(c: Ctx, a: Activity): string {
 }
 
 export function buildReview(c: Ctx, text: Record<string, string>): { html: Record<string, string>; text: Record<string, string> } {
-  const a = pickSwim(c);
+  const a = pickSwim(c.acts, c.r);
   if (!a) return { html: { content: emptyChart('No swim yet', 'Sync Garmin or load an export') }, text: {} };
-  const r = sessionReview(a, c.a.lengths([a.id]), c.zone), pool = a.sport === 'swim_pool';
+  const r = sessionReview(a, c.a.lengths([a.id]), c.zone), pool = a.sport === 'swim_pool', few = fewReps(r.reps);
   const account = c.r.account(a.id);
   const content = `<h2>${esc(dayShort(r.day))} · ${pool ? 'Pool swim' : 'Open water swim'}</h2>` + tilesHtml(!pool && c.r.swimFact(a.id)?.watchWorn === false ? { ...r, avgHr: null } : r) +
     accountHtml(account) + (pool ? '' : openWaterHtml(c, a)) +
-    swamHtml(r) + (r.main ? mainSection(r.main) : '') + mixHtml(r) +
+    swamHtml(r) + (few ? fewSection(few) : r.main ? mainSection(r.main) : '') + mixHtml(r) +
     (pool && r.confidence === 'low' ? '<p class="hint">Mixed strokes or drills: these numbers are a guide only</p>' : '') +
     (text.next_time ? `<p class="next">Next time: ${esc(text.next_time)}</p>` : '');
   return { html: { content }, text: {} };

@@ -62,3 +62,10 @@ test('drills never become the main stroke', () => {
   const r = swim('2027-04-13', [...reps(6), { n: 80, stroke: 'drill', strokes: 0, cadence: 0 }]);
   expect(readiness({ reps: 10, repM: 100, totalM: 1000, sendoffs: [] }, [r.a], () => r.ls, TODAY, ZONE).sets).toHaveLength(1);
 });
+
+test('distance per stroke and stroke rate are weekly means, not whole-stroke medians', () => {
+  const t = trend(swim('2027-04-06', [{ n: 15, strokes: 18, cadence: 30 }, { n: 15, strokes: 19, cadence: 31 }]), swim('2027-04-13', [{ n: 20, strokes: 20, cadence: 30 }]))!;
+  expect(t.weeks[10]!.n!.strokeM).toBeCloseTo((25 * 30) / (15 * 18 + 15 * 19));
+  expect(t.weeks[10]!.n!.strokeRate).toBeCloseTo(30.5);
+  expect(t.weeks[11]!.n!.strokeM).toBeCloseTo(1.25);
+});

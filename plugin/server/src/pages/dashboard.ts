@@ -1,5 +1,4 @@
 import type { RecordsStore } from '../store/records.js';
-import { barChart } from '../charts/bars.js';
 import { gauge } from '../charts/gauge.js';
 import { stackChart } from '../charts/stack.js';
 import { lineChart } from '../charts/lines.js';
@@ -9,7 +8,9 @@ import { fmtPace, repGroups, repsOf } from '../metrics/reps.js';
 import { loadSeries, loadTrend } from '../metrics/load.js';
 import { normalRange, position, type Range } from '../metrics/range.js';
 import { longestSwimByMonth, median, mostCommon, strokeStats, weeklySwimKm } from '../metrics/swim.js';
-import { freestyleTrend, type FreestyleNumbers, type FreestyleTrend } from '../metrics/freestyle.js';
+import { freestyleTrend, type FreestyleTrend } from '../metrics/freestyle.js';
+import { swimTrio } from '../metrics/swimtrio.js';
+import { techniqueChart, trioChart, TRIO_CSS } from '../charts/swimtrio.js';
 import { coldRecord } from '../metrics/cold.js';
 import { BANDS } from '../metrics/openwater.js';
 import { addDays, daysBetween, localDay } from '../metrics/time.js';
@@ -89,7 +90,8 @@ const weekLabels = (starts: string[], c: Ctx, partialLast: boolean) =>
   starts.map((w, i) => (i === starts.length - 1 ? (partialLast && !c.stale ? 'Now' : dayLabel(w)) : i % 4 === 0 ? dayLabel(w) : ''));
 
 function volumeChart(c: Ctx): string {
-  const weeks = weeklySwimKm(c.acts, c.asOf, c.zone, 12);
+  const pool = weeklySwimKm(c.acts, c.asOf, c.zone, 12, 'swim_pool'), open = weeklySwimKm(c.acts, c.asOf, c.zone, 12, 'swim_open');
+  const weeks = pool.map((w, i) => ({ ...w, pool: w.km, open: open[i]!.km, km: round(w.km + open[i]!.km, 1) }));
   if (!weeks.some((w) => w.km > 0)) return emptyChart('Weekly distance', 'No swims in 12 weeks', 'Load a Garmin export');
   const partial = weeks[weeks.length - 1]!.partial;
   const full = partial ? weeks.slice(0, -1) : weeks;
@@ -99,31 +101,43 @@ function volumeChart(c: Ctx): string {
   const nWeeks = first ? full.findIndex((w) => w === first) : 0;
   const yMax = niceMax(Math.max(...weeks.map((w) => w.km)), 10);
   const labels = weekLabels(weeks.map((w) => w.week), c, partial);
-  return barChart({
-    id: 'c-vol', title: 'Weekly distance', value: String(last.km), unit: 'km last week',
+  const anyOpen = weeks.some((w) => w.open > 0), anyPool = weeks.some((w) => w.pool > 0);
+  return stackChart({
+    id: 'c-vol', title: 'Weekly distance', value: String(last.km), unit: 'km in total last week',
     chip: diff === null ? undefined : { kind: diff >= 0 ? 'up' : 'low', text: `${diff >= 0 ? '+' : '−'}${Math.abs(diff)} km in ${plural(full.length - 1 - nWeeks, 'week')}` },
-    bars: weeks.map((w, i) => ({ label: labels[i]!, v: w.km, partial: partial && i === weeks.length - 1, tip: `Week of ${dayLabel(w.week)}: ${w.km} km` })),
+    barW: 14,
+    bars: weeks.map((w, i) => {
+      const now = partial && i === weeks.length - 1 ? ' now' : '';
+      return { label: labels[i]!, segs: [
+        { cls: `swp${now}`, v: w.pool, tip: `Week of ${dayLabel(w.week)}: ${w.pool} km in the pool` },
+        { cls: `swo${now}`, v: w.open, tip: `Week of ${dayLabel(w.week)}: ${w.open} km in open water` }] };
+    }),
     yMax, yTicks: [0, yMax / 2, yMax],
-    legend: [{ cls: 'k-bar', text: 'Swum' }, ...(partial ? [{ cls: 'k-now', text: c.stale ? 'Week not complete' : 'This week so far' }] : [])],
-    table: { head: ['Week', 'Swum km'], rows: weeks.map((w) => [dayLabel(w.week), w.km]) },
+    legend: [...(anyPool ? [{ cls: 'k-bar', text: 'Pool' }] : []), ...(anyOpen ? [{ cls: 'k-so', text: 'Open water' }] : []),
+      ...(partial ? [{ cls: 'k-now', text: c.stale ? 'Week not complete' : 'This week so far' }] : [])],
+    table: { head: ['Week', 'Pool km', 'Open water km', 'Total km'], rows: weeks.map((w) => [dayLabel(w.week), w.pool, w.open, w.km]) },
   });
 }
 
 function longestChart(c: Ctx): string {
-  const months = longestSwimByMonth(c.acts, c.asOf, c.zone, 6);
-  const have = months.map((m, i) => ({ ...m, i })).filter((m) => m.hours !== null);
-  if (have.length === 0) return emptyChart('Longest swim', 'No swims in 6 months', 'Load a Garmin export');
-  const lastM = have[have.length - 1]!, firstM = have[0]!;
-  const yMax = Math.max(2, Math.ceil((Math.max(...have.map((m) => m.hours!)) * 1.1) / 2) * 2);
+  const pool = longestSwimByMonth(c.acts, c.asOf, c.zone, 6, 'swim_pool'), open = longestSwimByMonth(c.acts, c.asOf, c.zone, 6, 'swim_open');
+  const all = [...pool, ...open].map((m) => m.hours).filter((h): h is number => h !== null);
+  if (all.length === 0) return emptyChart('Longest swim', 'No swims in 6 months', 'Load a Garmin export');
+  const anyOpen = open.some((m) => m.hours !== null), anyPool = pool.some((m) => m.hours !== null);
+  // The headline is the newest month with a swim: the longer of its pool and open-water swims, named.
+  let k = pool.length - 1;
+  while (pool[k]!.hours === null && open[k]!.hours === null) k--;
+  const p = pool[k]!.hours, o = open[k]!.hours, openWins = o !== null && (p === null || o > p);
+  const yMax = Math.max(2, Math.ceil((Math.max(...all) * 1.1) / 2) * 2);
   const label = (m: string) => monthName(Number(m.slice(5, 7)));
-  const diff = have.length >= 2 ? Math.round((lastM.hours! - firstM.hours!) * 100) / 100 : null;
+  const hm = (h: number | null) => (h === null ? 'no swim' : fmtHM(h));
   return lineChart({
-    id: 'c-long', title: 'Longest swim', value: fmtHM(lastM.hours!), unit: `in ${label(lastM.month)}`,
-    chip: diff === null ? undefined : { kind: diff >= 0 ? 'up' : 'low', text: `${diff >= 0 ? '+' : '−'}${fmtHM(Math.abs(diff))} in ${plural(lastM.i - firstM.i, 'month')}` },
-    pts: months.map((m) => m.hours), tips: months.map((m) => `${label(m.month)}: ${m.hours ?? 'no swim'} h`),
-    xLabels: months.map((m) => label(m.month)), yMin: 0, yMax, yTicks: [0, yMax / 2, yMax], tickFmt: (t) => `${t} h`,
-    legend: [{ cls: 'k-line', text: 'Longest swim each month' }],
-    table: { head: ['Month', 'Hours'], rows: months.map((m) => [label(m.month), m.hours ?? '–']) },
+    id: 'c-long', title: 'Longest swim', value: fmtHM((openWins ? o : p)!), unit: `${openWins ? 'open water' : 'pool'} in ${label(pool[k]!.month)}`,
+    pts: pool.map((m) => m.hours), tips: pool.map((m) => `${label(m.month)}, pool: ${hm(m.hours)}`),
+    second: anyOpen ? { pts: open.map((m) => m.hours), tips: open.map((m) => `${label(m.month)}, open water: ${hm(m.hours)}`) } : null,
+    xLabels: pool.map((m) => label(m.month)), yMin: 0, yMax, yTicks: [0, yMax / 2, yMax], tickFmt: (t) => `${t} h`,
+    legend: [...(anyPool ? [{ cls: 'k-line', text: 'Pool' }] : []), ...(anyOpen ? [{ cls: 'k-line2', text: 'Open water' }] : [])],
+    table: { head: ['Month', 'Pool hours', 'Open water hours'], rows: pool.map((m, i) => [label(m.month), m.hours ?? '–', open[i]!.hours ?? '–']) },
   });
 }
 
@@ -188,51 +202,28 @@ function coldCard(c: Ctx): string {
 
 const poolName = (m: number) => (Math.abs(m - 22.86) < 0.1 ? '25 yd' : `${round(m, 2)} m`);
 
-/** Four charts of the same freestyle lengths, so the athlete reads SWOLF together with its parts and the pace. */
-function freestyleSection(c: Ctx, t: FreestyleTrend | null): string {
-  if (!t) return '';
-  const pool = poolName(t.poolLengthM), labels = weekLabels(t.weeks.map((w) => w.week), c, true);
-  const lastI = t.weeks.reduce((m, w, i) => (w.n ? i : m), 0), lastW = t.weeks[lastI]!;
-  const unit = lastW.partial && !c.stale ? 'this week' : `week of ${dayLabel(lastW.week)}`;
-  const card = (id: string, title: string, what: string, pick: (n: FreestyleNumbers) => number, fmt: (v: number) => string, pace = false) => {
-    const vals = t.weeks.map((w) => (w.n ? pick(w.n) : null)), have = vals.filter((v): v is number => v !== null);
-    const yMin = Math.max(0, Math.floor(Math.min(...have)) - 1);
-    let yMax = Math.ceil(Math.max(...have)) + 1;
-    if ((yMax - yMin) % 2) yMax++;
-    const ax = pace ? paceAxis(have) : { yMin, yMax, yTicks: [yMin, (yMin + yMax) / 2, yMax], tickFmt: String };
-    const { first, last } = t;
-    const finding = first && last ? `First 4 weeks ${fmt(pick(first))}, last 4 weeks ${fmt(pick(last))}.` +
-      (id === 'c-fr-swolf' ? ` Pace ${fmtPace(first.pace100S)}, then ${fmtPace(last.pace100S)}.` : '') : '';
-    return withFinding(lineChart({
-      id, title, value: fmt(vals[lastI]!), unit,
-      pts: pace ? vals.map((v) => (v === null ? null : -v)) : vals,
-      tips: t.weeks.map((w, i) => `Week of ${dayLabel(w.week)}: ${vals[i] === null ? 'not enough lengths' : `${fmt(vals[i]!)}, ${plural(w.lengths, 'length')}`}`),
-      xLabels: labels, yMin: ax.yMin, yMax: ax.yMax, yTicks: ax.yTicks, tickFmt: ax.tickFmt,
-      legend: [{ cls: 'k-line', text: what }],
-      table: { head: ['Week', title, 'Lengths'], rows: t.weeks.map((w, i) => [dayLabel(w.week), vals[i] === null ? '–' : fmt(vals[i]!), w.lengths]) },
-    }), finding);
-  };
-  const one = (v: number) => String(round(v, 1));
-  return `<h2>Freestyle in the ${esc(pool)} pool</h2><div class="grid2">` +
-    card('c-fr-swolf', 'SWOLF', 'Seconds plus strokes for one length', (n) => n.swolf, one) +
-    card('c-fr-rate', 'Stroke rate', 'Strokes per minute, watch arm', (n) => n.strokeRate, one) +
-    card('c-fr-spl', 'Strokes per length', 'Strokes for one length, watch arm', (n) => n.strokesPerLength, one) +
-    card('c-fr-pace', 'Freestyle pace', 'Per 100 m, without rest', (n) => n.pace100S, fmtPace, true) + '</div>' +
-    '<p class="hint">Freestyle only. Other strokes, drills and other pool lengths do not count.' +
-    (t.leftOut > 0 ? ` ${plural(t.leftOut, 'odd length')} left out.` : '') +
-    ' At the same pace, a lower SWOLF is better. A drill without the drill mode of the watch can still count.</p>';
+/** Two dark stacked sets on one date scale: pace, best efforts and heart rate per swim day, then weekly freestyle technique. */
+function swimSets(c: Ctx, fr: FreestyleTrend | null): string {
+  const t = swimTrio(c.acts, (ids) => c.a.lengths(ids), c.asOf, c.zone);
+  if (!t && !fr) return '';
+  const fade = !t ? [] : fr && t.pool === fr.poolLengthM ? t.weeks : null;
+  return TRIO_CSS + (t ? '<h2>Swim pace, distance and heart rate</h2>' + trioChart(t, poolName(t.pool)) : '') +
+    (fr ? `<h2>Freestyle technique in the ${esc(poolName(fr.poolLengthM))} pool</h2>` + techniqueChart(fr, fade, fr.weeks[0]!.week, 7 * fr.weeks.length) +
+      (fr.leftOut > 0 ? `<p class="hint">${plural(fr.leftOut, 'odd length')} left out. A drill without the drill mode of the watch can still count.</p>` : '') : '');
 }
 
 function tiles(c: Ctx, fr: FreestyleTrend | null): string {
-  const months = longestSwimByMonth(c.acts, c.asOf, c.zone, 6);
-  const best = months.reduce<number | null>((m, x) => (x.hours !== null && (m === null || x.hours > m) ? x.hours : m), null);
+  const best = (sport: 'swim_pool' | 'swim_open') => longestSwimByMonth(c.acts, c.asOf, c.zone, 6, sport)
+    .reduce<number | null>((m, x) => (x.hours !== null && (m === null || x.hours > m) ? x.hours : m), null);
+  const bestPool = best('swim_pool'), bestOpen = best('swim_open');
   const pool = c.acts.filter((x) => x.sport === 'swim_pool' && x.startUtc >= addDays(c.asOf, -60));
   const st = strokeStats(c.acts, c.a.lengths(pool.map((x) => x.id)), c.asOf, c.zone);
   const bb = c.a.wellness(addDays(c.asOf, -2), c.asOf).map((w) => w.bodyBattery).filter((v): v is number => v !== null).pop();
   const t = (label: string, big: string, note: string) => `<article class="card tile"><span>${esc(label)}</span><b>${esc(big)}</b><span>${esc(note)}</span></article>`;
   const charted = fr !== null && (st === null || st.stroke === 'freestyle');
   return '<div class="tiles">' + [
-    t('Longest swim, 6 months', best === null ? '–' : fmtHM(best), best === null ? 'No swims' : ''),
+    t('Longest pool swim, 6 months', bestPool === null ? '–' : fmtHM(bestPool), bestPool === null ? 'No pool swims' : ''),
+    ...(bestOpen === null ? [] : [t('Longest open-water swim, 6 months', fmtHM(bestOpen), '')]),
     ...(charted ? [] : [
     st ? t('Stroke rate', `${round(st.strokeRate)} /min`, `${st.stroke}, ${plural(st.lengths, 'length')}`) : t('Stroke rate', '–', 'Not enough data'),
     st ? t(`Strokes per ${poolName(st.poolLengthM)}`, String(round(st.strokesPerLength, 1)), `${st.stroke}, ${plural(st.lengths, 'length')}`) : t('Strokes per length', '–', 'Not enough data')]),
@@ -328,7 +319,7 @@ export function buildDashboard(c: Ctx, written: Record<string, string> = {}): { 
       bodyGauge(c, { label: 'Sleep', unit: 'hours', pick: 'sleepH', decimals: 1, concern: 'below', needNights: 5 }) + '</div>',
     goal: goalHtml(c), readiness: readinessCard(c, written),
     charts: '<div class="grid2">' + volumeChart(c) + longestChart(c) + loadChart(c) +
-      paceChart(c) + '</div>' + freestyleSection(c, fr) + coldCard(c),
+      paceChart(c) + '</div>' + swimSets(c, fr) + coldCard(c),
     tiles: tiles(c, fr),
   };
   return { html, text };

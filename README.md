@@ -88,8 +88,10 @@ training. It updates by itself while you talk. If you do not want this, say
 data.
 
 **Today:** body signals, your goal and your training trends. Pool swimmers also
-get freestyle charts: SWOLF, stroke rate, strokes per length and pace. Other
-strokes and drills do not count there.
+get two dark chart sets. The first shows pace against distance, your best 100 m
+and 400 m, and pace against heart rate. The second shows freestyle technique
+each week: SWOLF, distance per stroke against stroke rate, and fade in long
+swims. Other strokes and drills do not count there.
 
 ![The Today page with body gauges, goal progress, training charts and freestyle charts](media/dashboard.png)
 

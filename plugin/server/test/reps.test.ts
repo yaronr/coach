@@ -157,3 +157,61 @@ test('splits: an odd pool length of 33 m cuts every 3 lengths, the last may be s
   expect(rep!.splits!.map((s) => s.distanceM)).toEqual([99, 99, 66]);
   expect(rep!.splits![0]!.pace100S).toBeCloseTo((90 / 99) * 100);
 });
+
+test('pace jumps cut a set, slow drift and one odd rep do not', async () => {
+  const { fewReps, mainSet, repBlocks, samePace } = await import('../src/metrics/reps.js');
+  const reps = (distanceM: number, paces: number[]) => paces.map((pace100S, i) =>
+    ({ n: i + 1, lengths: distanceM / 25, distanceM, timeS: (pace100S * distanceM) / 100, pace100S, stroke: 'freestyle', strokesPerLength: 16, restAfterS: 20, swolf: null, strokeRate: null, strokeM: null }));
+  const count = (r: ReturnType<typeof reps>) => repBlocks(r).map((b) => b.count);
+  const two = reps(400, [120, 84]);
+  expect(count(two)).toEqual([1, 1]);
+  expect(mainSet(two)).toBeNull();
+  expect(fewReps(two)).toHaveLength(2); // still shown side by side
+  expect(samePace(two)).toBe(false);
+  expect(count(reps(100, [80, 83, 86, 89, 92, 95, 98]))).toEqual([7]);
+  expect(count(reps(100, [80, 80, 100, 80, 80]))).toEqual([5]);
+  expect(count(reps(100, [80, 80, 80, 80, 70]))).toEqual([5]);
+  expect(count(reps(100, [100, 100, 100, 80, 80, 80]))).toEqual([3, 3]);
+  expect(fewReps(reps(100, [80, 80, 80, 80]))).toBeNull();
+  expect(fewReps(reps(100, [80]))).toBeNull();
+});
+
+test('the main set and the swims side by side: the right swims are chosen', async () => {
+  const { fewReps, mainSet, repBlocks, samePace } = await import('../src/metrics/reps.js');
+  const swim = (...sets: [number, number[]][]) => sets.flatMap(([distanceM, paces]) => paces.map((pace100S) => ({ distanceM, pace100S })))
+    .map(({ distanceM, pace100S }, i) => ({ n: i + 1, lengths: distanceM / 25, distanceM, timeS: (pace100S * distanceM) / 100, pace100S, stroke: 'freestyle',
+      strokesPerLength: 16, restAfterS: 20, swolf: null, strokeRate: null, strokeM: null,
+      ...(distanceM >= 200 ? { splits: Array.from({ length: Math.ceil(distanceM / 100) }, (_, k) => ({ distanceM: Math.min(100, distanceM - k * 100), timeS: pace100S, pace100S })) } : {}) }));
+  const paces = (r: { pace100S: number }[] | null | undefined) => r?.map((x) => x.pace100S) ?? null;
+  const times = (n: number, v: number) => Array.from({ length: n }, () => v);
+  // Equal distance easy and fast: the fast half is the main set.
+  expect(paces(fewReps(swim([400, [110, 110, 85, 85]])))).toEqual([85, 85]);
+  expect(paces(mainSet(swim([100, [110, 110, 110, 110, 85, 85, 85, 85]]))?.reps)).toEqual(times(4, 85));
+  // One odd rep at the start of a longer set does not cut it.
+  expect(repBlocks(swim([100, [110, 90, 90, 90]])).map((b) => b.count)).toEqual([4]);
+  // A steady long set wins over mixed long swims and over one warm-up swim.
+  expect(fewReps(swim([400, [110, 95, 80]], [100, times(10, 90)]))).toBeNull();
+  expect(paces(fewReps(swim([400, [120]], [100, [90, 90, 90]])))).toEqual([90, 90, 90]);
+  // A few short swims do not hide a long one.
+  expect(fewReps(swim([1500, [100]], [50, [90, 90]]))).toHaveLength(1);
+  expect(fewReps(swim([400, [120, 85]], [50, times(4, 80)]))).toHaveLength(2);
+  // 250 m has only two full parts.
+  expect(fewReps(swim([250, [90]]))).toBeNull();
+  // The page and the main set agree on what one set is.
+  const near = swim([400, [95, 85]]);
+  expect(mainSet(near)).toBeNull();
+  expect(samePace(near)).toBe(false);
+});
+
+test('the sentence on the pace inside a swim is true for the numbers', async () => {
+  const { splitFinding } = await import('../src/pages/review.js');
+  const say = (p: number[], last = 100) => splitFinding({ n: 1, lengths: 16, distanceM: 400, timeS: 400, pace100S: 100, stroke: 'freestyle', strokesPerLength: null, restAfterS: null,
+    swolf: null, strokeRate: null, strokeM: null, splits: p.map((pace100S, i) => ({ distanceM: i === p.length - 1 ? last : 100, timeS: pace100S, pace100S })) });
+  expect(say([100, 103, 108, 102])).toBe('The 3rd 100 m was the slowest at 1:48, and the end was 1:42.');
+  expect(say([100, 90, 90, 101])).toBe('The middle was the fastest part, 1:30 at best, with 1:40 at the start and 1:41 at the end.');
+  expect(say([110, 90, 90, 109])).toBe('The middle was the fastest part, 1:30 at best, with 1:50 at the start and 1:49 at the end.');
+  expect(say([90, 91, 95, 99])).toBe('It got slower: 1:30 at the start, 1:39 at the end.');
+  expect(say([90, 91, 92, 99, 120], 50)).toBe('It got slower: 1:30 at the start, 1:39 in the last full part.');
+  expect(say([110, 95, 95, 95])).toBe('The start was the slowest part: 1:50, then 1:35 at the end.');
+  expect(say([90, 90, 90])).toBe('The pace stayed even, 1:30 per 100 m.');
+});

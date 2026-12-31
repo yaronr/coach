@@ -32,7 +32,7 @@ CSS is the threshold pace, the swim stand-in for lactate threshold.
 
 ## Stroke efficiency
 Numbers: `strokesPerLength`, `strokeRate`, `swolf`, `strokeM`.
-- Compare only the same pool length and stroke. The dashboard charts freestyle.
+- Compare only the same pool length and stroke. The dashboard charts freestyle each week.
 - At the same pace, a lower `swolf` is better.
 - Read `main.efficiency` in `swim_review`:
   - Pace fades and `more_strokes`: the stroke gets shorter. Possible cause: technique or strength when tired.

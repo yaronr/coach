@@ -1698,8 +1698,8 @@ var Doc = class {
     const lines = content.split("\n").filter((x) => x);
     const minIndent = Math.min(...lines.map((x) => x.length - x.trimStart().length));
     const dedented = lines.map((x) => x.slice(minIndent)).map((x) => " ".repeat(this.indent * 2) + x);
-    for (const line of dedented) {
-      this.content.push(line);
+    for (const line2 of dedented) {
+      this.content.push(line2);
     }
   }
   compile() {
@@ -3570,15 +3570,15 @@ function bucketFor(state, inst) {
 var handoff;
 var open = [];
 var memo = {
-  alloc(_inst, payload, empty2) {
+  alloc(_inst, payload, empty3) {
     const bucket = handoff;
     if (!bucket)
-      return empty2;
+      return empty3;
     handoff = void 0;
-    const entry = { value: empty2, issues: null };
+    const entry = { value: empty3, issues: null };
     bucket.set(payload.value, entry);
     open.push(entry);
-    return empty2;
+    return empty3;
   },
   guard(inst) {
     var _a3;
@@ -13177,10 +13177,10 @@ var ReadBuffer = class {
     while (this._buffer) {
       const index = this._buffer.indexOf("\n");
       if (index === -1) return null;
-      const line = this._buffer.toString("utf8", 0, index).replace(/\r$/, "");
+      const line2 = this._buffer.toString("utf8", 0, index).replace(/\r$/, "");
       this._buffer = this._buffer.subarray(index + 1);
       try {
-        return deserializeMessage(line);
+        return deserializeMessage(line2);
       } catch (error2) {
         if (error2 instanceof SyntaxError) continue;
         throw error2;
@@ -13192,8 +13192,8 @@ var ReadBuffer = class {
     this._buffer = void 0;
   }
 };
-function deserializeMessage(line) {
-  return JSONRPCMessageSchema.parse(JSON.parse(line));
+function deserializeMessage(line2) {
+  return JSONRPCMessageSchema.parse(JSON.parse(line2));
 }
 function serializeMessage(message) {
   return JSON.stringify(message) + "\n";
@@ -13453,7 +13453,7 @@ var require_scope = /* @__PURE__ */ __commonJSMin(((exports) => {
     }
   };
   exports.ValueScopeName = ValueScopeName;
-  const line = (0, code_1._)`\n`;
+  const line2 = (0, code_1._)`\n`;
   var ValueScope = class extends Scope {
     constructor(opts) {
       super(opts);
@@ -13461,7 +13461,7 @@ var require_scope = /* @__PURE__ */ __commonJSMin(((exports) => {
       this._scope = opts.scope;
       this.opts = {
         ...opts,
-        _n: opts.lines ? line : code_1.nil
+        _n: opts.lines ? line2 : code_1.nil
       };
     }
     get() {
@@ -16010,9 +16010,9 @@ var require_utils = /* @__PURE__ */ __commonJSMin(((exports, module) => {
       runLength = 0;
     }
     if (bestLength < 2) return hextets.join(":");
-    const head = hextets.slice(0, bestStart).join(":");
+    const head2 = hextets.slice(0, bestStart).join(":");
     const tail = hextets.slice(bestStart + bestLength).join(":");
-    return head + "::" + tail;
+    return head2 + "::" + tail;
   }
   function normalizeIPv6Address(input) {
     const compression = input.indexOf("::");
@@ -20820,8 +20820,8 @@ var PerRequestHTTPServerTransport = class {
   */
   writeCommentFrame(comment) {
     if (this._closed || this._sse === void 0 || this._sse.closed) return;
-    const frame = comment.split("\n").map((line) => `: ${line}`).join("\n");
-    this.writeFrame(`${frame}
+    const frame2 = comment.split("\n").map((line2) => `: ${line2}`).join("\n");
+    this.writeFrame(`${frame2}
 
 `);
   }
@@ -20892,10 +20892,10 @@ data: ${JSON.stringify(message)}
 
 `);
   }
-  writeFrame(frame) {
+  writeFrame(frame2) {
     if (this._sse === void 0 || this._sse.closed) return;
     try {
-      this._sse.controller.enqueue(this._sse.encoder.encode(frame));
+      this._sse.controller.enqueue(this._sse.encoder.encode(frame2));
     } catch (error2) {
       this.onerror?.(/* @__PURE__ */ new Error(`Failed to write to the response stream: ${error2}`));
     }
@@ -58596,7 +58596,7 @@ function defaultKeyStore(env = process.env, platform = process.platform) {
 }
 
 // src/version.ts
-var VERSION2 = "0.6.1";
+var VERSION2 = "0.7.0";
 
 // src/updatecheck.ts
 var RELEASES_API = "https://api.github.com/repos/yaronr/coach/releases/latest";
@@ -59349,12 +59349,12 @@ function cssPace100(t400S, t200S) {
 }
 
 // src/metrics/swim.ts
-var isSwim = (a) => !a.deletedAt && (a.sport === "swim_pool" || a.sport === "swim_open");
+var isSwim = (only) => (a) => !a.deletedAt && (only ? a.sport === only : a.sport === "swim_pool" || a.sport === "swim_open");
 var round1 = (x) => Math.round(x * 10) / 10;
-function weeklySwimKm(acts, today2, zone, weeks) {
+function weeklySwimKm(acts, today2, zone, weeks, only) {
   const cur = weekStart(today2);
   const sums = /* @__PURE__ */ new Map();
-  for (const a of acts.filter(isSwim)) {
+  for (const a of acts.filter(isSwim(only))) {
     const w = weekStart(localDay2(a.startUtc, a.utcOffsetMin, zone));
     sums.set(w, (sums.get(w) ?? 0) + (a.distanceM ?? 0) / 1e3);
   }
@@ -59365,9 +59365,9 @@ function weeklySwimKm(acts, today2, zone, weeks) {
   }
   return out;
 }
-function longestSwimByMonth(acts, today2, zone, months) {
+function longestSwimByMonth(acts, today2, zone, months, only) {
   const best = /* @__PURE__ */ new Map();
-  for (const a of acts.filter(isSwim)) {
+  for (const a of acts.filter(isSwim(only))) {
     const m2 = localDay2(a.startUtc, a.utcOffsetMin, zone).slice(0, 7);
     best.set(m2, Math.max(best.get(m2) ?? 0, a.timerS));
   }
@@ -59648,13 +59648,53 @@ function setsInOrder(reps, minReps = MIN_SET_REPS) {
   }
   return out.filter((g2) => g2.length >= minReps).map((g2) => repSet(g2[0].distanceM, g2[0].stroke, g2));
 }
+var FEW_REPS = 3;
+var PACE_JUMP = 0.1;
+function effortRuns(reps) {
+  const out = [];
+  for (const run of repRuns(reps)) {
+    const side = run.length > FEW_REPS ? 2 : 1;
+    let cur = [];
+    run.forEach((r, i) => {
+      const prev = cur[cur.length - 1], next = run[i + 1];
+      if (prev && cur.length >= side && run.length - i >= side) {
+        const base = median(cur.slice(-5).map((x) => x.pace100S));
+        const off = (x) => (x.pace100S - base) / base, a = off(r);
+        const jumps = Math.abs(a) > PACE_JUMP && Math.abs(r.pace100S - prev.pace100S) / prev.pace100S > PACE_JUMP;
+        const stays = next ? Math.abs(off(next)) > PACE_JUMP && Math.sign(off(next)) === Math.sign(a) : true;
+        if (jumps && stays) {
+          out.push(cur);
+          cur = [];
+        }
+      }
+      cur.push(r);
+    });
+    out.push(cur);
+  }
+  return out;
+}
+var metres = (g2) => g2.length * g2[0].distanceM;
+var avgPace = (g2) => mean(g2.map((r) => r.pace100S)) ?? Infinity;
+var longest = (runs) => runs.reduce((top, g2) => !top || metres(g2) > metres(top) || metres(g2) === metres(top) && avgPace(g2) < avgPace(top) ? g2 : top, null);
 var MAIN_MIN_REPS = 2;
 function mainSet(reps) {
-  const best = repRuns(reps).filter((g2) => g2.length >= MAIN_MIN_REPS).reduce((top, g2) => !top || g2.length * g2[0].distanceM > top.length * top[0].distanceM ? g2 : top, null);
+  const best = longest(effortRuns(reps).filter((g2) => g2.length >= MAIN_MIN_REPS));
   return best && repSet(best[0].distanceM, best[0].stroke, best);
 }
+var fullSplits = (rep) => (rep.splits ?? []).filter((x, _, all) => Math.abs(x.distanceM - all[0].distanceM) < 1);
+var MIN_SINGLE_SPLITS = 3;
+function fewReps(reps) {
+  const main = mainSet(reps)?.reps ?? null;
+  const few = longest(repRuns(reps).filter((g2) => g2.length <= FEW_REPS && (g2.length >= MAIN_MIN_REPS || fullSplits(g2[0]).length >= MIN_SINGLE_SPLITS)));
+  if (few && (!main || few.includes(main[0]) || metres(few) > 2 * metres(main))) return few;
+  return main && main.length <= FEW_REPS ? main : null;
+}
+var samePace = (reps) => {
+  const mid = median(reps.map((r) => r.pace100S));
+  return mid !== null && effortRuns(reps).length === 1 && reps.every((r) => Math.abs(r.pace100S - mid) <= mid * PACE_JUMP);
+};
 function repBlocks(reps) {
-  return repRuns(reps).map((g2) => ({
+  return effortRuns(reps).map((g2) => ({
     count: g2.length,
     distanceM: g2[0].distanceM,
     stroke: g2[0].stroke,
@@ -59759,9 +59799,9 @@ function readiness(target, acts, lengthsOf, today2, zone) {
     cycleS: top.set.cycleS
   };
   const paceStatus = !best || sets.length < 2 ? "no_data" : best.fade100S > FADE_BAND_S ? "fading" : best.fade100S < -FADE_BAND_S ? "faster_at_end" : "steady";
-  let longest2 = null;
-  for (const { a, day: day2 } of swims) if (a.distanceM && (!longest2 || a.distanceM > longest2.m)) longest2 = { m: a.distanceM, day: day2 };
-  const share = longest2 && target.totalM > 0 ? Math.min(1, longest2.m / target.totalM) : null;
+  let longest3 = null;
+  for (const { a, day: day2 } of swims) if (a.distanceM && (!longest3 || a.distanceM > longest3.m)) longest3 = { m: a.distanceM, day: day2 };
+  const share = longest3 && target.totalM > 0 ? Math.min(1, longest3.m / target.totalM) : null;
   const pace100S = median(sets.map((s) => s.avgPace100S));
   const sendoffs = target.sendoffs.map((o) => {
     const repTimeS = pace100S === null || target.repM === null ? null : pace100S * target.repM / 100;
@@ -59783,8 +59823,8 @@ function readiness(target, acts, lengthsOf, today2, zone) {
     sendoffs,
     projectedS,
     projectedBy: bySendoffs ? "sendoffs" : byCycle !== null ? "cycle" : null,
-    longestM: longest2?.m ?? null,
-    longestDay: longest2?.day ?? null,
+    longestM: longest3?.m ?? null,
+    longestDay: longest3?.day ?? null,
     distanceShare: share,
     distanceStatus: share === null ? "no_data" : share >= PROVEN_SHARE ? "proven" : share >= HALF_SHARE ? "half" : "not_proven"
   };
@@ -60135,7 +60175,7 @@ function endDot(x, y, pts) {
 }
 var key = (cls, text) => `<span class="key"><i class="${cls}"></i>${esc3(text)}</span>`;
 function chartCard(h, inner, legend, table) {
-  const tb = '<details class="tbl"><summary>Numbers</summary><table><thead><tr>' + table.head.map((c) => `<th scope="col">${esc3(c)}</th>`).join("") + "</tr></thead><tbody>" + table.rows.map((r) => "<tr>" + r.map((c) => `<td>${esc3(String(c))}</td>`).join("") + "</tr>").join("") + "</tbody></table></details>";
+  const tb = !table ? "" : '<details class="tbl"><summary>Numbers</summary><table><thead><tr>' + table.head.map((c) => `<th scope="col">${esc3(c)}</th>`).join("") + "</tr></thead><tbody>" + table.rows.map((r) => "<tr>" + r.map((c) => `<td>${esc3(String(c))}</td>`).join("") + "</tr>").join("") + "</tbody></table></details>";
   return `<article class="card chart"><header><h3 id="${esc3(h.id)}">${esc3(h.title)}</h3>${h.chip ? chip(h.chip.kind, h.chip.text) : ""}<p class="big"><b>${esc3(h.value)}</b> <span>${esc3(h.unit)}</span></p></header><svg viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="${esc3(h.id)}">${inner}</svg><p class="lg">${legend}</p>${tb}</article>`;
 }
 function emptyChart(title, missing, nextStep) {
@@ -60155,7 +60195,14 @@ function lineChart(o) {
   o.pts.forEach((v, i) => {
     if (v !== null && i !== lastI && (o.pts[i - 1] ?? null) === null && (o.pts[i + 1] ?? null) === null) inner += `<circle class="dot" cx="${f1(x(i))}" cy="${f1(y(v))}" r="4"/>`;
   });
-  inner += polylines(x, y, o.pts) + dots(x, y, o.pts, o.tips) + endDot(x, y, o.pts) + xlab(x, o.xLabels);
+  inner += polylines(x, y, o.pts) + dots(x, y, o.pts, o.tips) + endDot(x, y, o.pts);
+  const extra = (s, n) => {
+    const p = s.pts, last = p.reduce((m2, v, i) => v === null ? m2 : i, -1);
+    return polylines(x, y, p, `ln${n}`) + p.map((v, i) => v === null || i !== last && ((p[i - 1] ?? null) !== null || (p[i + 1] ?? null) !== null) ? "" : `<circle class="dot${n}" cx="${f1(x(i))}" cy="${f1(y(v))}" r="${i === last ? 4.5 : 4}"/>`).join("") + dots(x, y, p, s.tips);
+  };
+  if (o.second) inner += extra(o.second, 2);
+  if (o.third) inner += extra(o.third, 3);
+  inner += xlab(x, o.xLabels);
   return chartCard(o, inner, o.legend.map((k) => key(k.cls, k.text)).join(""), o.table);
 }
 
@@ -60255,14 +60302,18 @@ var strokeWord = (s) => s === "mixed" || s === "unknown" ? "" : ` ${s}`;
 var MIN_VERDICT_REPS = 3;
 var isSwim2 = (a) => (a.sport === "swim_pool" || a.sport === "swim_open") && !a.deletedAt;
 var swimsNewestFirst = (acts) => acts.filter(isSwim2).sort((x, y) => y.startUtc.localeCompare(x.startUtc));
-function pickSwim(c) {
-  const swims = swimsNewestFirst(c.acts), id = c.r.setting("review_activity");
-  return swims.find((a) => a.id === id) ?? swims[0] ?? null;
+var REVIEW_PIN = "review_activity";
+var REVIEW_PIN_NEWEST = "review_newest";
+function pickSwim(acts, r) {
+  const swims = swimsNewestFirst(acts), newest = swims[0] ?? null;
+  if (!newest || r.setting(REVIEW_PIN_NEWEST) !== newest.id) return newest;
+  const id = r.setting(REVIEW_PIN);
+  return swims.find((a) => a.id === id) ?? newest;
 }
 function paceAxis(paces) {
   const lo = Math.floor((Math.min(...paces) - AXIS_ROOM_S) / AXIS_STEP_S) * AXIS_STEP_S;
   const hi = Math.ceil((Math.max(...paces) + AXIS_ROOM_S) / AXIS_STEP_S) * AXIS_STEP_S;
-  return { pts: paces.map((p) => -p), yMin: -hi, yMax: -lo, yTicks: [-hi, -(lo + hi) / 2, -lo], tickFmt: (t) => fmtPace(-t) };
+  return { pts: paces, yMin: lo, yMax: hi, yTicks: [lo, (lo + hi) / 2, hi], tickFmt: fmtPace };
 }
 var spreadLabels = (n, label) => Array.from({ length: n }, (_, i) => i % Math.ceil(n / MAX_X_LABELS) === 0 ? label(i) : "");
 var withFinding = (card2, sentence) => !sentence ? card2 : card2.replace(/<\/article>$/, `<p class="hint">${esc3(sentence)}</p></article>`);
@@ -60328,18 +60379,96 @@ var MAX_SPLIT_ROWS = 12;
 function splitsHtml(set) {
   const withSplits = set.reps.filter((r) => r.splits && r.splits.length > 0);
   if (withSplits.length === 0 || set.reps.length > MAX_TABLE_REPS) return "";
-  const row3 = (r) => `<div><dt>Rep ${r.n}</dt><dd>${r.splits.map((x) => fmtPace(x.pace100S)).join(" \xB7 ")}</dd></div>`;
-  const more = withSplits.length > MAX_SPLIT_ROWS ? `<div><dt>and ${withSplits.length - MAX_SPLIT_ROWS} more</dt><dd></dd></div>` : "";
-  return `<article class="card info"><dl class="rows">${withSplits.slice(0, MAX_SPLIT_ROWS).map(row3).join("")}${more}</dl><p class="hint">Pace per 100 m in each part of a rep</p></article>`;
+  const more = withSplits.length > MAX_SPLIT_ROWS ? `. ${withSplits.length - MAX_SPLIT_ROWS} more reps are not in this table` : "";
+  return splitTable("Rep", withSplits.slice(0, MAX_SPLIT_ROWS).map((r) => ({ name: `Rep ${r.n}`, r })), `Pace per 100 m in each part of a rep${more}`);
+}
+var ordinal = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+var partName = (rep, i) => Math.round(rep.splits[i].distanceM) === 100 ? `${ordinal(i + 1)} 100 m` : `Part ${i + 1}`;
+var MAX_PART_COLS = 5;
+var tableHtml = (head2, rows, hint) => '<article class="card info"><div class="tscroll" tabindex="0" role="region" aria-label="Numbers"><table class="nums"><thead><tr>' + head2.map((h) => `<th scope="col">${esc3(h)}</th>`).join("") + "</tr></thead><tbody>" + rows.map((r) => "<tr>" + r.map((v, i) => i === 0 ? `<th scope="row">${esc3(v)}</th>` : `<td>${esc3(v)}</td>`).join("") + "</tr>").join("") + `</tbody></table></div>${hint ? `<p class="hint">${esc3(hint)}</p>` : ""}</article>`;
+function splitTable(corner, reps, hint) {
+  const most = reps.reduce((m2, x) => x.r.splits.length > m2.splits.length ? x.r : m2, reps[0].r), parts = most.splits.map((_, i) => partName(most, i).replace(/ 100 m$/, " 100"));
+  const strokes = reps.some((x) => x.r.strokesPerLength !== null);
+  const cells = (r) => [
+    ...parts.map((_, i) => r.splits[i] ? fmtPace(r.splits[i].pace100S) : "\u2013"),
+    fmtPace(r.timeS),
+    ...strokes ? [r.strokesPerLength === null ? "\u2013" : String(round(r.strokesPerLength, 1))] : []
+  ];
+  const labels = [...parts, "Total", ...strokes ? ["Strokes per length"] : []];
+  if (parts.length <= MAX_PART_COLS || reps.length > FEW_REPS) return tableHtml([corner, ...labels], reps.map((x) => [x.name, ...cells(x.r)]), hint);
+  const cols = reps.map((x) => cells(x.r));
+  const table = tableHtml([corner, ...reps.map((x) => x.name)], labels.map((l, i) => [l, ...cols.map((c) => c[i])]), hint);
+  return parts.length > MAX_SPLIT_ROWS ? `<details><summary>Numbers</summary>${table}</details>` : table;
+}
+var MIN_SPLIT_POINTS = 3;
+var SERIES = ["k-line", "k-line2", "k-line3"];
+var paceRange = (lo, hi) => fmtPace(lo) === fmtPace(hi) ? fmtPace(lo) : `${fmtPace(lo)} to ${fmtPace(hi)}`;
+function splitFinding(rep) {
+  const p = fullSplits(rep).map((x) => x.pace100S);
+  if (p.length < MIN_SPLIT_POINTS) return "";
+  const short = p.length < rep.splits.length, start = p[0], end = p[p.length - 1];
+  const lo = Math.min(...p), hi = Math.max(...p), slow = p.indexOf(hi), atEnd = short ? "in the last full part" : "at the end";
+  if (hi - lo <= FADE_BAND_S) return `The pace stayed even, ${paceRange(lo, hi)} per 100 m.`;
+  if (hi - Math.min(start, end) <= FADE_BAND_S) return `The middle was the fastest part, ${fmtPace(lo)} at best, with ${fmtPace(start)} at the start and ${fmtPace(end)} ${atEnd}.`;
+  if (slow === p.length - 1) return `It got slower: ${fmtPace(start)} at the start, ${fmtPace(end)} ${atEnd}.`;
+  if (slow === 0) return `The start was the slowest part: ${fmtPace(start)}, then ${fmtPace(end)} ${atEnd}.`;
+  const name = partName(rep, slow);
+  return `${name.startsWith("Part") ? name : `The ${name}`} was the slowest at ${fmtPace(hi)}, and the ${short ? "last full part" : "end"} was ${fmtPace(end)}.`;
+}
+function fewSection(reps) {
+  const r0 = reps[0], one = reps.length === 1, same = samePace(reps), dist = `${Math.round(r0.distanceM)} m`;
+  const names = reps.map((_, i) => one ? dist : `${ordinal(i + 1)} ${dist}`);
+  const head2 = one ? `${dist}${strokeWord(r0.stroke)}` : `${reps.length} x ${dist}${strokeWord(r0.stroke)}${same ? "" : ", at different paces"}`;
+  const paces = reps.map((r) => r.pace100S), fast = paces.indexOf(Math.min(...paces)), best = reps[fast];
+  const near2 = Math.max(...paces) - paces[fast] <= FADE_BAND_S;
+  const ties = names.filter((_, i) => fmtPace(paces[i]) === fmtPace(paces[fast]));
+  const split = splitFinding(best), top = reps.length === 2 ? "faster" : "fastest";
+  const finding = one ? split : near2 ? `${reps.length === 2 ? "Both" : `All ${reps.length}`} swims had almost the same pace, ${paceRange(paces[fast], Math.max(...paces))} per 100 m.` : ties.length > 1 ? `The ${ties.join(" and the ")} were the fastest, ${fmtPace(paces[fast])} per 100 m.` : split ? `In the ${names[fast]}, ${split.charAt(0).toLowerCase()}${split.slice(1)}` : `The ${names[fast]} was the ${top}, ${fmtPace(paces[fast])} per 100 m.`;
+  const n = Math.max(...reps.map((r) => r.splits?.length ?? 0)), chart = Math.max(...reps.map((r) => fullSplits(r).length)) >= MIN_SPLIT_POINTS;
+  let body;
+  if (chart) {
+    const longest3 = reps.find((r) => r.splits.length === n), ax = paceAxis(reps.flatMap((r) => r.splits.map((x) => x.pace100S)));
+    const line2 = (i) => ({
+      pts: Array.from({ length: n }, (_, k) => reps[i].splits[k]?.pace100S ?? null),
+      tips: reps[i].splits.map((x, k) => `${names[i]}, ${partName(reps[i], k)}: ${fmtPace(x.pace100S)}`)
+    });
+    const ends = longest3.splits.reduce((s, x) => [...s, (s[s.length - 1] ?? 0) + x.distanceM], []);
+    body = lineChart({
+      id: "c-few-pace",
+      title: "Pace inside each swim",
+      value: fmtPace(best.pace100S),
+      unit: one ? "per 100 m" : near2 || ties.length > 1 ? `per 100 m, the ${top} pace` : `per 100 m in the ${names[fast]}, the ${top} swim`,
+      ...line2(0),
+      second: reps[1] ? line2(1) : null,
+      third: reps[2] ? line2(2) : null,
+      xLabels: spreadLabels(n, (i) => `${Math.round(ends[i])} m`),
+      yMin: ax.yMin,
+      yMax: ax.yMax,
+      yTicks: ax.yTicks,
+      tickFmt: ax.tickFmt,
+      legend: reps.map((r, i) => ({ cls: SERIES[i], text: `${names[i]} in ${fmtPace(r.timeS)}` })),
+      table: null
+    });
+    body = withFinding(body, finding) + splitTable(one ? "Swim" : dist, reps.map((r, i) => ({ name: one ? dist : ordinal(i + 1), r })), "Each part shows the pace per 100 m");
+  } else {
+    body = tableHtml(["Swim", "Time", "Pace per 100 m", "Strokes per length"], reps.map((r, i) => [
+      names[i],
+      fmtPace(r.timeS),
+      fmtPace(r.pace100S),
+      r.strokesPerLength === null ? "\u2013" : String(round(r.strokesPerLength, 1))
+    ]), finding);
+  }
+  const rests = reps.slice(0, -1).filter((r) => r.restAfterS !== null).map((r) => fmtSec(r.restAfterS));
+  return `<h2>${one ? "Longest swim" : same ? "Main set" : "Main swims"}</h2><p class="big"><b>${esc3(head2)}</b></p><div class="stackg">${body}` + (rests.length ? `<div class="tiles">${tile(rests.length > 1 ? "Rests between swims" : "Rest between swims", rests.join(" \xB7 "))}</div>` : "") + "</div>";
 }
 function mainSection(set) {
-  const head = `${set.reps.length} x ${set.distanceM} m${strokeWord(set.stroke)}`;
-  return `<h2>Main set</h2><p class="big"><b>${esc3(head)}</b></p><div class="grid2">${paceChart(set)}${splChart(set)}</div>${splitsHtml(set)}<div class="tiles">` + tile("Rest", set.restS === null ? "\u2013" : fmtSec(set.restS)) + (set.cycleS === null ? "" : tile("Send-off", fmtPace(set.cycleS), esc3("start every"))) + "</div>";
+  const head2 = `${set.reps.length} x ${Math.round(set.distanceM)} m${strokeWord(set.stroke)}`;
+  return `<h2>Main set</h2><p class="big"><b>${esc3(head2)}</b></p><div class="grid2">${paceChart(set)}${splChart(set)}</div>${splitsHtml(set)}<div class="tiles">` + tile("Rest", set.restS === null ? "\u2013" : fmtSec(set.restS)) + (set.cycleS === null || !samePace(set.reps) ? "" : tile("Send-off", fmtPace(set.cycleS), esc3("start every"))) + "</div>";
 }
 var MAX_BLOCKS = 30;
 function swamHtml(r) {
   if (r.blocks.length < 2) return "";
-  const row3 = (b) => `<div><dt>${b.count} x ${b.distanceM} m${esc3(strokeWord(b.stroke))}</dt><dd>${fmtPace(b.avgPace100S)}<small>${b.restS === null ? "per 100 m" : `per 100 m \xB7 rest ${fmtSec(b.restS)}`}</small></dd></div>`;
+  const row3 = (b) => `<div><dt>${b.count} x ${Math.round(b.distanceM)} m${esc3(strokeWord(b.stroke))}</dt><dd>${fmtPace(b.avgPace100S)}<small>${b.restS === null ? "per 100 m" : `per 100 m \xB7 rest ${fmtSec(b.restS)}`}</small></dd></div>`;
   const more = r.blocks.length > MAX_BLOCKS ? `<div><dt>and ${r.blocks.length - MAX_BLOCKS} more</dt><dd></dd></div>` : "";
   return `<h2>What the watch saw</h2><article class="card info"><dl class="rows">${r.blocks.slice(0, MAX_BLOCKS).map(row3).join("")}${more}</dl></article>`;
 }
@@ -60434,11 +60563,11 @@ function openWaterHtml(c, a) {
   return "<h2>Your swim, part by part</h2>" + (charts ? `<div class="grid2">${charts}</div>` : "") + '<div class="tiles">' + stops + (ow.movingPace100S === null ? "" : tile("Moving pace per 100 m", fmtPace(ow.movingPace100S))) + waterTile(temp) + "</div>";
 }
 function buildReview(c, text) {
-  const a = pickSwim(c);
+  const a = pickSwim(c.acts, c.r);
   if (!a) return { html: { content: emptyChart("No swim yet", "Sync Garmin or load an export") }, text: {} };
-  const r = sessionReview(a, c.a.lengths([a.id]), c.zone), pool = a.sport === "swim_pool";
+  const r = sessionReview(a, c.a.lengths([a.id]), c.zone), pool = a.sport === "swim_pool", few = fewReps(r.reps);
   const account = c.r.account(a.id);
-  const content = `<h2>${esc3(dayShort(r.day))} \xB7 ${pool ? "Pool swim" : "Open water swim"}</h2>` + tilesHtml(!pool && c.r.swimFact(a.id)?.watchWorn === false ? { ...r, avgHr: null } : r) + accountHtml(account) + (pool ? "" : openWaterHtml(c, a)) + swamHtml(r) + (r.main ? mainSection(r.main) : "") + mixHtml(r) + (pool && r.confidence === "low" ? '<p class="hint">Mixed strokes or drills: these numbers are a guide only</p>' : "") + (text.next_time ? `<p class="next">Next time: ${esc3(text.next_time)}</p>` : "");
+  const content = `<h2>${esc3(dayShort(r.day))} \xB7 ${pool ? "Pool swim" : "Open water swim"}</h2>` + tilesHtml(!pool && c.r.swimFact(a.id)?.watchWorn === false ? { ...r, avgHr: null } : r) + accountHtml(account) + (pool ? "" : openWaterHtml(c, a)) + swamHtml(r) + (few ? fewSection(few) : r.main ? mainSection(r.main) : "") + mixHtml(r) + (pool && r.confidence === "low" ? '<p class="hint">Mixed strokes or drills: these numbers are a guide only</p>' : "") + (text.next_time ? `<p class="next">Next time: ${esc3(text.next_time)}</p>` : "");
   return { html: { content }, text: {} };
 }
 
@@ -61527,7 +61656,7 @@ var ASK_OLD_MIN_S = 4 * 3600;
 var ASK_RECENT_DAYS = 365;
 var NAMES = [...BANDS.map((b) => b.band), "unknown"];
 var SOURCES = ["thermometer", "official", "reported", "watch", "unknown"];
-var longest = (g2) => g2.reduce((m2, x) => m2 === null || x.timerS > m2.timerS ? x : m2, null);
+var longest2 = (g2) => g2.reduce((m2, x) => m2 === null || x.timerS > m2.timerS ? x : m2, null);
 function coldRecord(rows, today2, targetC) {
   const swum = rows.filter((x) => x.counted), since = (x) => Math.max(0, daysBetween(x.day, today2));
   const inWindow = (g2, days) => days === "all" ? g2 : g2.filter((x) => since(x) < days);
@@ -61535,18 +61664,18 @@ function coldRecord(rows, today2, targetC) {
     const w = inWindow(swum, days);
     return { days, bands: NAMES.flatMap((band) => {
       const g2 = w.filter((x) => bandOf(x.waterTempC) === band);
-      return g2.length === 0 ? [] : [{ band, swims: g2.length, totalS: g2.reduce((s, x) => s + x.timerS, 0), longestS: longest(g2).timerS }];
+      return g2.length === 0 ? [] : [{ band, swims: g2.length, totalS: g2.reduce((s, x) => s + x.timerS, 0), longestS: longest2(g2).timerS }];
     }) };
   });
   const bands = NAMES.flatMap((band) => {
     const g2 = swum.filter((x) => bandOf(x.waterTempC) === band);
     if (g2.length === 0) return [];
-    const last = g2[0], top = longest(g2);
+    const last = g2[0], top = longest2(g2);
     return [{ band, swims: g2.length, lastDay: last.day, daysSince: since(last), longestS: top.timerS, longestDay: top.day, longestSource: top.tempSource }];
   });
   const cold = targetC === null ? null : swum.filter((x) => x.waterTempC !== null && x.waterTempC <= targetC);
   const target = cold === null ? null : (() => {
-    const last = cold[0] ?? null, top = longest(cold);
+    const last = cold[0] ?? null, top = longest2(cold);
     return {
       atOrBelowC: targetC,
       swims30: inWindow(cold, 30).length,
@@ -61944,7 +62073,7 @@ function trainingBefore(day2, a, r) {
   return acts.filter((y) => y.day >= from && y.day <= day2).sort((p, q) => p.x.startUtc.localeCompare(q.x.startUtc)).map((y) => ({ day: y.day, ...y.day === day2 ? { sameDay: true } : {}, type: activityType(y.x.sport, y.x.rawSport), timerSText: fmtDuration(y.x.timerS), load: y.x.load === null ? null : Math.round(y.x.load) }));
 }
 function reportView(d, a, r) {
-  const { results, stages, everConfirmed: _e, ...head } = d;
+  const { results, stages, everConfirmed: _e, ...head2 } = d;
   const checks = readingChecks(d);
   const same = r.reports().filter((x) => x.id !== d.id && x.day === d.day && x.kind === d.kind).map((x) => x.id);
   const before = d.kind === "bloodwork" ? trainingBefore(d.day, a, r) : void 0;
@@ -61955,7 +62084,7 @@ function reportView(d, a, r) {
   const unknown2 = results.flatMap((x, i) => markerOf(x) ? [] : [{ row: i + 1, label: x.label }]);
   const otherMethod = exercise && d.mode && d.method && !compare && r.reports().some((x) => x.id !== d.id && x.day < d.day && hasExercise(x) && x.method && x.mode?.trim().toLowerCase() === d.mode.trim().toLowerCase() && protocolOf(x) !== protocolOf(d));
   return {
-    ...head,
+    ...head2,
     results: results.map((x, i) => ({ row: i + 1, label: x.label, key: x.key, known: markerOf(x) !== null, valueText: valueText(x), rangeText: rangeText(x), position: position2(x), ...x.flag ? { flag: x.flag } : {} })),
     ...stages.length ? { stages: stages.map((s, i) => ({ row: i + 1, ...Object.fromEntries(Object.entries(s).filter(([, v]) => v !== null)), ...s.atS !== null ? { atSText: fmtDuration(s.atS) } : {} })) } : {},
     ...recovery.length ? { hrRecovery: recovery } : {},
@@ -62696,26 +62825,11 @@ function comparePlan(activityId, a, r) {
     plannedM: p.distanceM,
     swumM: act.distanceM,
     main: main.map((i) => {
-      const done2 = i.done, mean8 = done2.length ? done2.reduce((s, q) => s + q.pace100S, 0) / done2.length : null;
-      return { text: `${i.total} x ${i.distanceM} m`, stroke: i.stroke, swumReps: done2.length, targetPace100S: i.targetPace100S, pace100S: mean8, ...mean8 !== null && i.targetPace100S !== null ? { paceChangeS: mean8 - i.targetPace100S } : {} };
+      const done2 = i.done, mean9 = done2.length ? done2.reduce((s, q) => s + q.pace100S, 0) / done2.length : null;
+      return { text: `${i.total} x ${i.distanceM} m`, stroke: i.stroke, swumReps: done2.length, targetPace100S: i.targetPace100S, pace100S: mean9, ...mean9 !== null && i.targetPace100S !== null ? { paceChangeS: mean9 - i.targetPace100S } : {} };
     }),
     note: "The plan and the swim are matched in order. The watch can split or join repeats, and the athlete can change the order: ask."
   }) };
-}
-
-// src/charts/bars.ts
-function barChart(o) {
-  const y = scale(0, o.yMax), x = xs(o.bars.length);
-  let bars = "";
-  o.bars.forEach((b, i) => {
-    if (b.v > 0) {
-      const yy = y(b.v);
-      bars += `<path class="${b.partial ? "bar now" : "bar"}" d="M${f1(x(i) - 7)} ${f1(y(0))} V${f1(yy + 3)} q0 -3 3 -3 h8 q3 0 3 3 V${f1(y(0))} Z"><title>${esc3(b.tip)}</title></path>`;
-    }
-    if (b.plan != null) bars += `<line class="tick" x1="${f1(x(i) - 9)}" x2="${f1(x(i) + 9)}" y1="${f1(y(b.plan))}" y2="${f1(y(b.plan))}"/>`;
-  });
-  const inner = grid(y, o.yTicks, o.tickFmt ?? String) + bars + xlab(x, o.bars.map((b) => b.label));
-  return chartCard(o, inner, o.legend.map((k) => key(k.cls, k.text)).join(""), o.table);
 }
 
 // src/charts/spark.ts
@@ -62783,7 +62897,7 @@ function gauge(o) {
 // src/charts/stack.ts
 var GAP = 2;
 function stackChart(o) {
-  const y = scale(0, o.yMax), x = xs(o.bars.length);
+  const y = scale(0, o.yMax), x = xs(o.bars.length), bw = o.barW ?? 7;
   let bars = "";
   o.bars.forEach((b, i) => {
     let base = 0;
@@ -62791,7 +62905,7 @@ function stackChart(o) {
       if (s.v <= 0) continue;
       const top = y(base + s.v), bottom = y(base);
       const h = Math.max(1, bottom - top - (base > 0 ? GAP : 0));
-      bars += `<rect class="${s.cls}" x="${f1(x(i) - 3.5)}" y="${f1(bottom - h)}" width="7" height="${f1(h)}"><title>${esc3(s.tip)}</title></rect>`;
+      bars += `<rect class="${s.cls}" x="${f1(x(i) - bw / 2)}" y="${f1(bottom - h)}" width="${bw}" height="${f1(h)}"><title>${esc3(s.tip)}</title></rect>`;
       base += s.v;
     }
   });
@@ -62858,18 +62972,18 @@ function numbers(ls, pool, min) {
   return {
     lengths: ls.length,
     swolf: median(ls.map((l) => l.timerS + l.strokes)),
-    strokeRate: median(ls.map((l) => l.cadence)),
+    strokeRate: ls.reduce((s, l) => s + l.cadence, 0) / ls.length,
     strokesPerLength: median(ls.map((l) => l.strokes)),
+    strokeM: pool * ls.length / ls.reduce((s, l) => s + l.strokes, 0),
     pace100S: median(ls.map((l) => l.timerS)) / pool * 100
   };
 }
-function freestyleTrend(acts, lengthsOf, today2, zone, weeks = 12) {
-  const cur = weekStart(today2), from = addDays(cur, -7 * (weeks - 1));
+function cleanFreestyle(acts, lengthsOf, from, today2, zone) {
   const swims = /* @__PURE__ */ new Map();
   for (const a of acts) {
     if (a.deletedAt || a.sport !== "swim_pool" || !a.poolLengthM) continue;
     const day2 = localDay2(a.startUtc, a.utcOffsetMin, zone);
-    if (day2 >= from && day2 <= today2) swims.set(a.id, { week: weekStart(day2), pool: a.poolLengthM });
+    if (day2 >= from && day2 <= today2) swims.set(a.id, { day: day2, week: weekStart(day2), pool: a.poolLengthM });
   }
   if (swims.size === 0) return null;
   const free = lengthsOf([...swims.keys()]).filter((l) => l.active && l.stroke === "freestyle" && swims.has(l.activityId));
@@ -62880,6 +62994,13 @@ function freestyleTrend(acts, lengthsOf, today2, zone, weeks = 12) {
   if (counted.length === 0) return null;
   const mid = { strokes: median(counted.map((l) => l.strokes)), rate: median(counted.map((l) => l.cadence)), time: median(counted.map((l) => l.timerS)) };
   const clean3 = counted.filter((l) => within(l.strokes, mid.strokes, STROKE_SHARE) && within(l.cadence, mid.rate, STROKE_SHARE) && within(l.timerS, mid.time, TIME_SHARE));
+  return { pool, swims, clean: clean3, inPool: inPool.length };
+}
+function freestyleTrend(acts, lengthsOf, today2, zone, weeks = 12) {
+  const cur = weekStart(today2), from = addDays(cur, -7 * (weeks - 1));
+  const cf = cleanFreestyle(acts, lengthsOf, from, today2, zone);
+  if (!cf) return null;
+  const { pool, swims, clean: clean3 } = cf;
   const byWeek = Array.from({ length: weeks }, (_, i) => {
     const week = addDays(from, 7 * i);
     return { week, ls: clean3.filter((l) => swims.get(l.activityId).week === week) };
@@ -62887,7 +63008,290 @@ function freestyleTrend(acts, lengthsOf, today2, zone, weeks = 12) {
   const rows = byWeek.map(({ week, ls }) => ({ week, partial: week === cur, lengths: ls.length, n: numbers(ls, pool, MIN_WEEK_LENGTHS) }));
   if (rows.filter((w) => w.n).length < 2) return null;
   const block = (b) => numbers(b.flatMap((w) => w.ls), pool, MIN_BLOCK_LENGTHS);
-  return { poolLengthM: pool, weeks: rows, first: block(byWeek.slice(0, BLOCK_WEEKS)), last: block(byWeek.slice(-BLOCK_WEEKS)), leftOut: inPool.length - clean3.length };
+  return { poolLengthM: pool, weeks: rows, first: block(byWeek.slice(0, BLOCK_WEEKS)), last: block(byWeek.slice(-BLOCK_WEEKS)), leftOut: cf.inPool - clean3.length };
+}
+
+// src/metrics/swimtrio.ts
+var MIN_SWIM_LENGTHS = 8;
+var ROLL_DAYS = 28;
+var MIN_ROLL_POINTS = 3;
+var MIN_HR_COVERAGE = 0.8;
+var EFFORT_M = 400;
+var SPRINT_M = 100;
+var MIN_QUARTER_LENGTHS = 2;
+var mean8 = (v) => v.reduce((s, x) => s + x, 0) / v.length;
+function rolling(pts) {
+  return pts.map((p) => {
+    const w = pts.filter((q) => q.day <= p.day && daysBetween(q.day, p.day) < ROLL_DAYS).map((q) => q.v);
+    return w.length >= MIN_ROLL_POINTS ? mean8(w) : null;
+  });
+}
+function fastestStretch(all, isClean, n) {
+  const ls = [...all].sort((a, b) => a.idx - b.idx);
+  let best = null, run = [];
+  for (const l of ls) {
+    if (!l.active || !isClean(l)) {
+      run = [];
+      continue;
+    }
+    run.push(l.timerS);
+    if (run.length > n) run.shift();
+    if (run.length === n) {
+      const t = run.reduce((s, x) => s + x, 0);
+      if (best === null || t < best) best = t;
+    }
+  }
+  return best;
+}
+function longestStretch(all, isClean) {
+  const ls = [...all].sort((a, b) => a.idx - b.idx);
+  let best = [], run = [];
+  for (const l of ls) {
+    if (!l.active || !isClean(l)) {
+      run = [];
+      continue;
+    }
+    run.push(l.timerS);
+    if (run.length > best.length) best = [...run];
+  }
+  return best;
+}
+function fadeOf(times2, pool, minM = EFFORT_M) {
+  const q = Math.floor(times2.length / 4);
+  if (times2.length * pool < minM || q < MIN_QUARTER_LENGTHS) return null;
+  return (mean8(times2.slice(-q)) - mean8(times2.slice(0, q))) / pool * 100;
+}
+function swimTrio(acts, lengthsOf, today2, zone, weeks = 12) {
+  const cur = weekStart(today2), from = addDays(cur, -7 * (weeks - 1));
+  const cache = /* @__PURE__ */ new Map();
+  const memo3 = (ids) => {
+    const k = ids.join(",");
+    if (!cache.has(k)) cache.set(k, lengthsOf(ids));
+    return cache.get(k);
+  };
+  const cf = cleanFreestyle(acts, memo3, addDays(from, -ROLL_DAYS), today2, zone);
+  if (!cf) return null;
+  const all = memo3([...cf.swims.keys()]);
+  const clean3 = new Set(cf.clean.map((l) => `${l.activityId}:${l.idx}`));
+  const isClean = (l) => clean3.has(`${l.activityId}:${l.idx}`);
+  const n = Math.ceil(EFFORT_M / cf.pool), n100 = Math.ceil(SPRINT_M / cf.pool);
+  const byAct = new Map(acts.map((a) => [a.id, a]));
+  const byDay = /* @__PURE__ */ new Map();
+  for (const [id, sw] of cf.swims) if (sw.pool === cf.pool) byDay.set(sw.day, [...byDay.get(sw.day) ?? [], id]);
+  const rows = [];
+  const fades = /* @__PURE__ */ new Map();
+  for (const [day2, ids] of byDay) {
+    const mine = cf.clean.filter((l) => ids.includes(l.activityId));
+    if (mine.length < MIN_SWIM_LENGTHS) continue;
+    const own2 = ids.map((id) => all.filter((l) => l.activityId === id));
+    const stretches = own2.map((ls) => fastestStretch(ls, isClean, n)).filter((v) => v !== null);
+    const sprints2 = own2.map((ls) => fastestStretch(ls, isClean, n100)).filter((v) => v !== null);
+    for (const ls of own2) {
+      const f = fadeOf(longestStretch(ls, isClean), cf.pool);
+      if (f !== null) fades.set(weekStart(day2), [...fades.get(weekStart(day2)) ?? [], f]);
+    }
+    const hrs = ids.map((id) => byAct.get(id)).filter((a) => a.avgHr !== null && a.hrCoverage >= MIN_HR_COVERAGE);
+    const hrTime = hrs.reduce((t, a) => t + (a.timerS ?? 0), 0);
+    rows.push({
+      id: ids.join("+"),
+      day: day2,
+      swims: ids.length,
+      km: ids.reduce((t, id) => t + (byAct.get(id).distanceM ?? 0), 0) / 1e3,
+      pace100S: median(mine.map((l) => l.timerS)) / cf.pool * 100,
+      best400S: stretches.length ? Math.min(...stretches) / (n * cf.pool) * 100 : null,
+      best100S: sprints2.length ? Math.min(...sprints2) / (n100 * cf.pool) * 100 : null,
+      hr: !hrs.length ? null : hrTime > 0 ? hrs.reduce((t, a) => t + a.avgHr * (a.timerS ?? 0), 0) / hrTime : mean8(hrs.map((a) => a.avgHr))
+    });
+  }
+  if (!rows.some((r) => r.day >= from)) return null;
+  rows.sort((x, y) => x.day === y.day ? x.id.localeCompare(y.id) : x.day < y.day ? -1 : 1);
+  const paceAvg = rolling(rows.map((r) => ({ day: r.day, v: r.pace100S })));
+  const bests = rows.filter((r) => r.best400S !== null);
+  const bestAvg = new Map(rolling(bests.map((r) => ({ day: r.day, v: r.best400S }))).map((v, i) => [bests[i].id, v]));
+  const sprints = rows.filter((r) => r.best100S !== null);
+  const sprintAvg = new Map(rolling(sprints.map((r) => ({ day: r.day, v: r.best100S }))).map((v, i) => [sprints[i].id, v]));
+  const withHr = rows.filter((r) => r.hr !== null);
+  const hrAvg = rolling(withHr.map((r) => ({ day: r.day, v: r.hr })));
+  const hrPace = rolling(withHr.map((r) => ({ day: r.day, v: r.pace100S })));
+  const hrMap = new Map(withHr.map((r, i) => [r.id, [hrAvg[i] ?? null, hrPace[i] ?? null]]));
+  let fastest = null;
+  const swims = rows.map((r, i) => {
+    const gold = r.best400S !== null && fastest !== null && r.best400S < fastest;
+    if (r.best400S !== null && (fastest === null || r.best400S < fastest)) fastest = r.best400S;
+    const h = hrMap.get(r.id);
+    return { ...r, paceAvg: paceAvg[i] ?? null, best400Avg: bestAvg.get(r.id) ?? null, best100Avg: sprintAvg.get(r.id) ?? null, gold, hrAvg: h ? h[0] : null, hrPaceAvg: h ? h[1] : null };
+  });
+  return { pool: cf.pool, from, days: 7 * weeks, weeks: weeklySwimKm(acts, today2, zone, weeks, "swim_pool").map((w) => {
+    const f = fades.get(w.week) ?? [];
+    return { ...w, fadeS: median(f), fadeN: f.length };
+  }), swims: swims.filter((w) => w.day >= from) };
+}
+
+// src/charts/swimtrio.ts
+var EFFORT = "400 m";
+var TRIO_CSS = "<style>.tr{background:#24222c;color:#fff;border-radius:16px;padding:1rem;color-scheme:dark}.tr h3{display:flex;align-items:center;gap:.45rem;font-size:.95rem;font-weight:600;color:#fff;margin:1rem 0 .15rem}.tr h3:first-child{margin-top:0}.tr h3 svg{width:16px;height:16px;fill:none;stroke:#5ce1e6;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.tr .lg{color:#b9b7c4;margin:0 0 .3rem}.tr .p{display:block;width:100%;height:auto}.tr .pa{fill:#1a1a1a}.tr .g{stroke:#2f2f38;stroke-width:1}.tr .t{font-size:9.5px;fill:#a9a7b5}.tr .em{font-size:10.5px;fill:#a9a7b5;text-anchor:middle}.tr .b{fill:#0e5a5a;fill-opacity:.8}.tr .b.n{fill-opacity:.4}.tr .d{fill:#0e5a5a;fill-opacity:.7;stroke:#5ce1e6;stroke-width:1.5}.tr .d.au{fill:#f5c842;fill-opacity:1;stroke:#f5c842}.tr .l{fill:none;pointer-events:stroke;stroke:#5ce1e6;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.tr .l.h{stroke:#f7d95b}.tr .l.dd{stroke-dasharray:5 4}.tr .d.s{fill:#5ce1e6;fill-opacity:.6;stroke:none}.tr .z{stroke:#6d6b78;stroke-width:1}.tr .key i{border-radius:0;height:0;border-top:2px solid #5ce1e6}.tr .key i.kh{border-color:#f7d95b}.tr .key i.kdd{border-top-style:dashed}.tr .key i.ks{width:7px;height:7px;border:0;border-radius:50%;background:#5ce1e6;opacity:.6}.tr .key i.kb{height:10px;border:0;border-radius:2px;background:#0e5a5a}.tr .key i.kd,.tr .key i.ka{width:9px;height:9px;border:1.5px solid #5ce1e6;border-radius:50%;background:#0e5a5a}.tr .key i.ka{background:#f5c842;border-color:#f5c842}.tr .hint,.tr summary,.tr th{color:#b9b7c4}.tr th,.tr td{border-color:#2f2f38}@media (max-width:40rem){.tr .t{font-size:19px}.tr .em{font-size:20px}.tr .o{display:none}}</style>";
+var VW = 560;
+var LG = 46;
+var RG = 40;
+var PW = VW - LG - RG;
+var PAD = 14;
+var PH = [190, 76, 114];
+var XLAB = 22;
+var TH = [100, 100, 100];
+var r1 = (x) => Math.round(x * 10) / 10;
+var ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 13.5h13M2.5 10.5l3.5-4 3 2.5 4.5-6"/></svg>';
+function niceAxis(lo0, hi0, steps, max = 8, zero = false) {
+  for (const step of steps) {
+    let lo = zero ? 0 : Math.floor(lo0 / step) * step, hi = Math.ceil(hi0 / step) * step;
+    while ((hi - lo) / step < 2) {
+      if (zero || lo - step < 0) hi += step;
+      else {
+        lo -= step;
+        if ((hi - lo) / step < 2) hi += step;
+      }
+    }
+    const n = Math.round((hi - lo) / step) + 1;
+    if (n <= max || step === steps[steps.length - 1]) return { lo, hi, ticks: Array.from({ length: n }, (_, i) => lo + i * step) };
+  }
+  throw new Error("no steps");
+}
+function smoothPath(p) {
+  if (p.length < 2) return "";
+  const k = Math.round;
+  let d = `M${k(p[0][0])} ${k(p[0][1])}`;
+  for (let i = 0; i < p.length - 1; i++) {
+    const p0 = p[i - 1] ?? p[i], a = p[i], b = p[i + 1], p3 = p[i + 2] ?? b;
+    const lo = Math.min(a[1], b[1]), hi = Math.max(a[1], b[1]), c = (v) => Math.min(hi, Math.max(lo, v));
+    d += `C${k(a[0] + (b[0] - p0[0]) / 6)} ${k(c(a[1] + (b[1] - p0[1]) / 6))} ${k(b[0] - (p3[0] - a[0]) / 6)} ${k(c(b[1] - (p3[1] - a[1]) / 6))} ${k(b[0])} ${k(b[1])}`;
+  }
+  return d;
+}
+var yOf = (ax, h) => (v) => PAD + (ax.hi - v) / (ax.hi - ax.lo) * h;
+var PACE_STEPS = [2, 5, 10, 15, 20, 30, 60];
+var KM_STEPS = [2, 5, 10, 20, 50, 100];
+var HR_STEPS = [10, 20, 50];
+function frame({ h, left, right = null, lf = fmtPace, rf = String, xl = "", aria }, inner) {
+  const y = yOf(left, h), yr = right ? yOf(right, h) : null;
+  const H2 = PAD + h + (xl ? XLAB : 6);
+  const grid2 = left.ticks.map((t) => `<line class="g" x1="${LG}" x2="${VW - RG}" y1="${r1(y(t))}" y2="${r1(y(t))}"/><text class="t" x="${LG - 6}" y="${r1(y(t) + 4)}" text-anchor="end">${lf(t)}</text>`).join("");
+  const rt = right && yr ? right.ticks.map((t) => `<text class="t" x="${VW - RG + 6}" y="${r1(yr(t) + 4)}">${rf(t)}</text>`).join("") : "";
+  return `<svg class="p" viewBox="0 0 ${VW} ${H2}" role="img" aria-label="${esc3(aria)}"><rect class="pa" x="${LG}" y="${PAD}" width="${PW}" height="${h}"/>` + grid2 + rt + inner + xl + "</svg>";
+}
+var empty2 = (h, xl, msg) => frame(
+  { h, left: { lo: 0, hi: 1, ticks: [] }, xl, aria: msg + "." },
+  `<text class="em" x="${LG + PW / 2}" y="${PAD + h / 2 + 4}">${msg}</text>`
+);
+function perWeek(pts) {
+  return pts.filter((p, i) => i === 0 || i === pts.length - 1 || weekStart(pts[i + 1].day) !== weekStart(p.day));
+}
+var line = (pts, cls = "l", tip = "") => pts.length > 1 ? `<path class="${cls}" d="${smoothPath(pts)}">${tip ? `<title>${esc3(tip)}</title>` : ""}</path>` : "";
+function dateLabels(from, days, h) {
+  const xw = (day2) => LG + daysBetween(from, day2) / days * PW;
+  return Array.from({ length: Math.ceil(days / 14) }, (_, i) => addDays(from, 14 * i)).map((d, i) => `<text class="t${i % 2 ? " o" : ""}" x="${r1(xw(d))}" y="${PAD + h + 17}" text-anchor="${d === from ? "start" : "middle"}">${dayLabel(d)}</text>`).join("");
+}
+var head = (title, keys) => `<h3>${ICON}${esc3(title)}</h3><p class="lg">${keys.map(([c, t]) => `<span class="key"><i class="${c}"></i>${esc3(t)}</span>`).join("")}</p>`;
+var signed2 = (v) => Math.abs(v) < 1e-9 ? "0" : `${v > 0 ? "+" : "\u2212"}${Math.abs(round13(v))}`;
+var round13 = (v) => Math.round(v * 10) / 10;
+function trioChart(t, poolLabel) {
+  const end = addDays(t.from, t.days);
+  const x = (day2) => LG + (daysBetween(t.from, day2) + 0.5) / t.days * PW;
+  const xw = (day2) => LG + daysBetween(t.from, day2) / t.days * PW;
+  const s = t.swims;
+  const pv = s.flatMap((w) => w.paceAvg === null ? [w.pace100S] : [w.pace100S, w.paceAvg]);
+  const p1 = niceAxis(Math.min(...pv), Math.max(...pv), PACE_STEPS);
+  const km2 = niceAxis(0, Math.max(...t.weeks.map((w) => w.km), 1), KM_STEPS, 8, true);
+  const y1 = yOf(p1, PH[0]), yk = yOf(km2, PH[0]);
+  const bars = t.weeks.map((w) => {
+    const x0 = xw(w.week) + 3, x1 = Math.min(xw(addDays(w.week, 7)), xw(end)) - 3, top = yk(w.km);
+    return w.km > 0 ? `<rect class="b${w.partial ? " n" : ""}" x="${r1(x0)}" y="${r1(top)}" width="${r1(x1 - x0)}" height="${r1(PAD + PH[0] - top)}" rx="2"><title>Week of ${dayLabel(w.week)}: ${w.km} km in the pool${w.partial ? " so far" : ""}</title></rect>` : "";
+  }).join("");
+  const dots1 = s.map((w) => `<circle class="d" cx="${Math.round(x(w.day))}" cy="${Math.round(y1(w.pace100S))}" r="4"><title>${dayShort(w.day)}: ${fmtPace(w.pace100S)}/100 m, ${r1(w.km)} km${w.swims > 1 ? `, ${w.swims} swims` : ""}</title></circle>`).join("");
+  const a1 = s.filter((w) => w.paceAvg !== null);
+  const last = a1[a1.length - 1];
+  const panel1 = head("Swim pace vs distance", [["kb", "Weekly pool distance, km (right)"], ["kd", "Freestyle pace of a swim (left)"], ["", "4-week average pace"]]) + frame(
+    { h: PH[0], left: p1, right: km2, xl: dateLabels(t.from, t.days, PH[0]), aria: `Freestyle pace per 100 m for ${s.length} swim days, with weekly pool distance. ${last ? `Latest 4-week average ${fmtPace(last.paceAvg)}.` : ""}` },
+    bars + dots1 + line(perWeek(a1).map((w) => [x(w.day), y1(w.paceAvg)]))
+  );
+  const b = s.filter((w) => w.best400S !== null), sp = s.filter((w) => w.best100S !== null);
+  let panel2;
+  if (b.length || sp.length) {
+    const bv = [...b.flatMap((w) => [w.best400S, w.best400Avg ?? w.best400S]), ...sp.flatMap((w) => [w.best100S, w.best100Avg ?? w.best100S])];
+    const p2 = niceAxis(Math.min(...bv), Math.max(...bv), PACE_STEPS.slice(1), 6);
+    const y2 = yOf(p2, PH[1]);
+    const dots100 = sp.map((w) => `<circle class="d s" cx="${Math.round(x(w.day))}" cy="${Math.round(y2(w.best100S))}" r="3"/>`).join("");
+    const dots400 = b.map((w) => `<circle class="d${w.gold ? " au" : ""}" cx="${Math.round(x(w.day))}" cy="${Math.round(y2(w.best400S))}" r="4"><title>${dayShort(w.day)}: 400 m in ${fmtPace(w.best400S * 4)}${w.gold ? ", fastest so far" : ""}${w.best100S !== null ? `; best 100 m ${fmtPace(w.best100S)}` : ""}</title></circle>`).join("");
+    panel2 = frame(
+      { h: PH[1], left: p2, xl: dateLabels(t.from, t.days, PH[1]), aria: `Fastest 400 m and 100 m of freestyle without a stop, in ${b.length} and ${sp.length} swim days.` },
+      dots100 + dots400 + line(perWeek(sp.filter((w) => w.best100Avg !== null)).map((w) => [x(w.day), y2(w.best100Avg)]), "l dd") + line(perWeek(b.filter((w) => w.best400Avg !== null)).map((w) => [x(w.day), y2(w.best400Avg)]))
+    );
+  } else panel2 = empty2(PH[1], dateLabels(t.from, t.days, PH[1]), "No 100 m of freestyle without a stop yet");
+  panel2 = head("Best 100 m and 400 m pace", [["kd", "Fastest 400 m of a swim"], ["ka", "Faster than every earlier 400 m here"], ["", "400 m, 4-week average"], ["ks", "Fastest 100 m"], ["kdd", "100 m, 4-week average"]]) + panel2;
+  const xl = dateLabels(t.from, t.days, PH[2]);
+  const h = s.filter((w) => w.hrAvg !== null);
+  let panel3;
+  if (h.length) {
+    const p3 = niceAxis(Math.min(...h.map((w) => w.hrPaceAvg)), Math.max(...h.map((w) => w.hrPaceAvg)), PACE_STEPS);
+    const hr = niceAxis(Math.min(...h.map((w) => w.hrAvg)), Math.max(...h.map((w) => w.hrAvg)), HR_STEPS, 6);
+    const y3 = yOf(p3, PH[2]), yh = yOf(hr, PH[2]);
+    const lh = h[h.length - 1], hs = perWeek(h);
+    const lines = h.length > 1 ? line(hs.map((w) => [x(w.day), y3(w.hrPaceAvg)]), "l", `4-week average pace, now ${fmtPace(lh.hrPaceAvg)}/100 m`) + line(hs.map((w) => [x(w.day), yh(w.hrAvg)]), "l h", `4-week average heart rate, now ${Math.round(lh.hrAvg)} bpm`) : `<circle class="d" cx="${r1(x(h[0].day))}" cy="${r1(y3(h[0].hrPaceAvg))}" r="4"/>`;
+    panel3 = frame({ h: PH[2], left: p3, right: hr, xl, aria: `4-week average pace and heart rate over ${h.length} swims with heart rate.` }, lines);
+  } else {
+    panel3 = empty2(PH[2], xl, s.some((w) => w.hr !== null) ? "The trend needs 3 swims with heart rate in 4 weeks" : "No swims with heart rate from the watch yet");
+  }
+  panel3 = head("Swim pace vs heart rate", [["", "4-week average pace (left)"], ["kh", "4-week average heart rate, bpm (right)"]]) + panel3;
+  const best = (v, k = 1) => {
+    const f = v.filter((n) => n !== null);
+    return f.length ? fmtPace(Math.min(...f) * k) : "\u2013";
+  };
+  const rows = [...t.weeks].reverse().map((w) => {
+    const ws = s.filter((x2) => x2.day >= w.week && x2.day < addDays(w.week, 7));
+    const hs = ws.filter((x2) => x2.hr !== null).map((x2) => x2.hr);
+    return `<tr><td>${dayLabel(w.week)}</td><td>${w.km}</td><td>${ws.reduce((n, x2) => n + x2.swims, 0)}</td><td>${ws.length ? fmtPace(median(ws.map((x2) => x2.pace100S))) : "\u2013"}</td><td>${best(ws.map((x2) => x2.best100S))}</td><td>${best(ws.map((x2) => x2.best400S), 4)}</td><td>${hs.length ? Math.round(median(hs)) : "\u2013"}</td></tr>`;
+  }).join("");
+  return `<article class="tr" aria-label="Swim pace, distance and heart rate">` + panel1 + panel2 + panel3 + `<details class="tbl"><summary>Numbers</summary><table><thead><tr><th>Week of</th><th>km</th><th>Pool swims</th><th>Pace per 100 m</th><th>Best 100 m</th><th>Best 400 m</th><th>HR</th></tr></thead><tbody>${rows}</tbody></table></details><p class="hint">Freestyle in the ${esc3(poolLabel)} pool only. Lines are the average of the last 4 weeks. Heart rate from the wrist in water is a guide only.</p></article>`;
+}
+function techniqueChart(fr, fade, from, days) {
+  const pool = fr.poolLengthM;
+  const x = (week) => LG + (daysBetween(from, week) + 3.5) / days * PW;
+  const wk = fr.weeks.filter((w) => w.n !== null).map((w) => ({ ...w, n: w.n }));
+  const tip = (w, v) => `<title>Week of ${dayLabel(w.week)}: ${esc3(v)}</title>`;
+  const sv = wk.map((w) => w.n.swolf);
+  const sa = niceAxis(Math.min(...sv), Math.max(...sv), [1, 2, 5, 10], 6);
+  const ys = yOf(sa, TH[0]);
+  const pa = head("SWOLF", [["kd", "Seconds plus strokes for one length, weekly median"]]) + frame(
+    { h: TH[0], left: sa, lf: String, xl: dateLabels(from, days, TH[0]), aria: `Weekly freestyle SWOLF over ${wk.length} weeks; lower is better.` },
+    line(wk.map((w) => [x(w.week), ys(w.n.swolf)])) + wk.map((w) => `<circle class="d" cx="${Math.round(x(w.week))}" cy="${Math.round(ys(w.n.swolf))}" r="4">${tip(w, `SWOLF ${round13(w.n.swolf)}, pace ${fmtPace(w.n.pace100S)}/100 m`)}</circle>`).join("")
+  );
+  const dps = (w) => w.n.strokeM;
+  const da = niceAxis(Math.min(...wk.map(dps)), Math.max(...wk.map(dps)), [0.05, 0.1, 0.2, 0.5], 6);
+  const ra = niceAxis(Math.min(...wk.map((w) => w.n.strokeRate)), Math.max(...wk.map((w) => w.n.strokeRate)), [1, 2, 5, 10], 6);
+  const yd = yOf(da, TH[1]), yr = yOf(ra, TH[1]);
+  const pb = head("Distance per stroke vs stroke rate", [["", "Metres per stroke, watch arm (left)"], ["kh", "Strokes per minute, watch arm (right)"]]) + frame(
+    { h: TH[1], left: da, right: ra, lf: (v) => v.toFixed(2), xl: dateLabels(from, days, TH[1]), aria: `Weekly distance per stroke and stroke rate over ${wk.length} weeks.` },
+    line(wk.map((w) => [x(w.week), yd(dps(w))])) + line(wk.map((w) => [x(w.week), yr(w.n.strokeRate)]), "l h")
+  );
+  const xl = dateLabels(from, days, TH[2]);
+  const fw = (fade ?? []).filter((w) => w.fadeS !== null);
+  let pc;
+  if (fw.length) {
+    const fv = fw.map((w) => w.fadeS);
+    const fa = niceAxis(Math.min(0, ...fv), Math.max(0, ...fv), [1, 2, 5, 10], 4);
+    const yf = yOf(fa, TH[2]);
+    pc = frame(
+      { h: TH[2], left: fa, lf: signed2, xl, aria: `Weekly fade in ${fw.length} weeks with a 400 m swim without a stop.` },
+      `<line class="z" x1="${LG}" x2="${VW - RG}" y1="${r1(yf(0))}" y2="${r1(yf(0))}"/>` + line(fw.map((w) => [x(w.week), yf(w.fadeS)])) + fw.map((w) => `<circle class="d" cx="${Math.round(x(w.week))}" cy="${Math.round(yf(w.fadeS))}" r="4">${tip(w, `${signed2(w.fadeS)} s per 100 m from the first to the last quarter, ${w.fadeN} swim${w.fadeN > 1 ? "s" : ""}`)}</circle>`).join("")
+    );
+  } else pc = empty2(TH[2], xl, fade === null ? "Fade shows for the main pool only" : `No ${EFFORT} of freestyle without a stop yet`);
+  pc = head("Fade in long swims", [["kd", "Last quarter minus first quarter, s per 100 m"]]) + pc;
+  const fadeByWeek = new Map((fade ?? []).map((w) => [w.week, w]));
+  const rows = [...fr.weeks].reverse().map((w) => {
+    const f = fadeByWeek.get(w.week)?.fadeS ?? null;
+    return `<tr><td>${dayLabel(w.week)}</td><td>${w.n ? round13(w.n.swolf) : "\u2013"}</td><td>${w.n ? w.n.strokeM.toFixed(2) : "\u2013"}</td><td>${w.n ? round13(w.n.strokeRate) : "\u2013"}</td><td>${f === null ? "\u2013" : signed2(f)}</td><td>${w.lengths}</td></tr>`;
+  }).join("");
+  const { first: first2, last } = fr;
+  const finding = first2 && last ? ` SWOLF ${round13(first2.swolf)} in the first 4 weeks, ${round13(last.swolf)} in the last 4 weeks, at a pace of ${fmtPace(first2.pace100S)} and ${fmtPace(last.pace100S)}.` : "";
+  return `<article class="tr" aria-label="Freestyle technique">` + pa + pb + pc + `<details class="tbl"><summary>Numbers</summary><table><thead><tr><th>Week of</th><th>SWOLF</th><th>m per stroke</th><th>Stroke rate</th><th>Fade</th><th>Lengths</th></tr></thead><tbody>${rows}</tbody></table></details><p class="hint">SWOLF and fade are weekly medians, distance per stroke and stroke rate weekly averages. At the same pace, a lower SWOLF is better. Strokes count the watch arm. Fade compares the last and the first quarter of the longest swim without a stop.${finding}</p></article>`;
 }
 
 // src/pages/dashboard.ts
@@ -62962,7 +63366,8 @@ function bodyGauge(c, o) {
 var niceMax = (v, step) => Math.max(step, Math.ceil(v * 1.1 / step) * step);
 var weekLabels = (starts, c, partialLast) => starts.map((w, i) => i === starts.length - 1 ? partialLast && !c.stale ? "Now" : dayLabel(w) : i % 4 === 0 ? dayLabel(w) : "");
 function volumeChart(c) {
-  const weeks = weeklySwimKm(c.acts, c.asOf, c.zone, 12);
+  const pool = weeklySwimKm(c.acts, c.asOf, c.zone, 12, "swim_pool"), open2 = weeklySwimKm(c.acts, c.asOf, c.zone, 12, "swim_open");
+  const weeks = pool.map((w, i) => ({ ...w, pool: w.km, open: open2[i].km, km: round3(w.km + open2[i].km, 1) }));
   if (!weeks.some((w) => w.km > 0)) return emptyChart("Weekly distance", "No swims in 12 weeks", "Load a Garmin export");
   const partial2 = weeks[weeks.length - 1].partial;
   const full = partial2 ? weeks.slice(0, -1) : weeks;
@@ -62972,42 +63377,57 @@ function volumeChart(c) {
   const nWeeks = first2 ? full.findIndex((w) => w === first2) : 0;
   const yMax = niceMax(Math.max(...weeks.map((w) => w.km)), 10);
   const labels = weekLabels(weeks.map((w) => w.week), c, partial2);
-  return barChart({
+  const anyOpen = weeks.some((w) => w.open > 0), anyPool = weeks.some((w) => w.pool > 0);
+  return stackChart({
     id: "c-vol",
     title: "Weekly distance",
     value: String(last.km),
-    unit: "km last week",
+    unit: "km in total last week",
     chip: diff2 === null ? void 0 : { kind: diff2 >= 0 ? "up" : "low", text: `${diff2 >= 0 ? "+" : "\u2212"}${Math.abs(diff2)} km in ${plural(full.length - 1 - nWeeks, "week")}` },
-    bars: weeks.map((w, i) => ({ label: labels[i], v: w.km, partial: partial2 && i === weeks.length - 1, tip: `Week of ${dayLabel(w.week)}: ${w.km} km` })),
+    barW: 14,
+    bars: weeks.map((w, i) => {
+      const now = partial2 && i === weeks.length - 1 ? " now" : "";
+      return { label: labels[i], segs: [
+        { cls: `swp${now}`, v: w.pool, tip: `Week of ${dayLabel(w.week)}: ${w.pool} km in the pool` },
+        { cls: `swo${now}`, v: w.open, tip: `Week of ${dayLabel(w.week)}: ${w.open} km in open water` }
+      ] };
+    }),
     yMax,
     yTicks: [0, yMax / 2, yMax],
-    legend: [{ cls: "k-bar", text: "Swum" }, ...partial2 ? [{ cls: "k-now", text: c.stale ? "Week not complete" : "This week so far" }] : []],
-    table: { head: ["Week", "Swum km"], rows: weeks.map((w) => [dayLabel(w.week), w.km]) }
+    legend: [
+      ...anyPool ? [{ cls: "k-bar", text: "Pool" }] : [],
+      ...anyOpen ? [{ cls: "k-so", text: "Open water" }] : [],
+      ...partial2 ? [{ cls: "k-now", text: c.stale ? "Week not complete" : "This week so far" }] : []
+    ],
+    table: { head: ["Week", "Pool km", "Open water km", "Total km"], rows: weeks.map((w) => [dayLabel(w.week), w.pool, w.open, w.km]) }
   });
 }
 function longestChart(c) {
-  const months = longestSwimByMonth(c.acts, c.asOf, c.zone, 6);
-  const have = months.map((m2, i) => ({ ...m2, i })).filter((m2) => m2.hours !== null);
-  if (have.length === 0) return emptyChart("Longest swim", "No swims in 6 months", "Load a Garmin export");
-  const lastM = have[have.length - 1], firstM = have[0];
-  const yMax = Math.max(2, Math.ceil(Math.max(...have.map((m2) => m2.hours)) * 1.1 / 2) * 2);
+  const pool = longestSwimByMonth(c.acts, c.asOf, c.zone, 6, "swim_pool"), open2 = longestSwimByMonth(c.acts, c.asOf, c.zone, 6, "swim_open");
+  const all = [...pool, ...open2].map((m2) => m2.hours).filter((h) => h !== null);
+  if (all.length === 0) return emptyChart("Longest swim", "No swims in 6 months", "Load a Garmin export");
+  const anyOpen = open2.some((m2) => m2.hours !== null), anyPool = pool.some((m2) => m2.hours !== null);
+  let k = pool.length - 1;
+  while (pool[k].hours === null && open2[k].hours === null) k--;
+  const p = pool[k].hours, o = open2[k].hours, openWins = o !== null && (p === null || o > p);
+  const yMax = Math.max(2, Math.ceil(Math.max(...all) * 1.1 / 2) * 2);
   const label = (m2) => monthName(Number(m2.slice(5, 7)));
-  const diff2 = have.length >= 2 ? Math.round((lastM.hours - firstM.hours) * 100) / 100 : null;
+  const hm = (h) => h === null ? "no swim" : fmtHM(h);
   return lineChart({
     id: "c-long",
     title: "Longest swim",
-    value: fmtHM(lastM.hours),
-    unit: `in ${label(lastM.month)}`,
-    chip: diff2 === null ? void 0 : { kind: diff2 >= 0 ? "up" : "low", text: `${diff2 >= 0 ? "+" : "\u2212"}${fmtHM(Math.abs(diff2))} in ${plural(lastM.i - firstM.i, "month")}` },
-    pts: months.map((m2) => m2.hours),
-    tips: months.map((m2) => `${label(m2.month)}: ${m2.hours ?? "no swim"} h`),
-    xLabels: months.map((m2) => label(m2.month)),
+    value: fmtHM(openWins ? o : p),
+    unit: `${openWins ? "open water" : "pool"} in ${label(pool[k].month)}`,
+    pts: pool.map((m2) => m2.hours),
+    tips: pool.map((m2) => `${label(m2.month)}, pool: ${hm(m2.hours)}`),
+    second: anyOpen ? { pts: open2.map((m2) => m2.hours), tips: open2.map((m2) => `${label(m2.month)}, open water: ${hm(m2.hours)}`) } : null,
+    xLabels: pool.map((m2) => label(m2.month)),
     yMin: 0,
     yMax,
     yTicks: [0, yMax / 2, yMax],
     tickFmt: (t) => `${t} h`,
-    legend: [{ cls: "k-line", text: "Longest swim each month" }],
-    table: { head: ["Month", "Hours"], rows: months.map((m2) => [label(m2.month), m2.hours ?? "\u2013"]) }
+    legend: [...anyPool ? [{ cls: "k-line", text: "Pool" }] : [], ...anyOpen ? [{ cls: "k-line2", text: "Open water" }] : []],
+    table: { head: ["Month", "Pool hours", "Open water hours"], rows: pool.map((m2, i) => [label(m2.month), m2.hours ?? "\u2013", open2[i].hours ?? "\u2013"]) }
   });
 }
 function loadChart(c) {
@@ -63074,48 +63494,23 @@ function coldCard(c) {
   return COLD_CSS + '<h2>Cold water</h2><div class="grid2">' + chart + (tiles2.length ? `<div class="tiles" style="align-self:start">${tiles2.join("")}</div>` : "") + '</div><p class="hint">A record of logged swims, not a measure of acclimation.</p>';
 }
 var poolName = (m2) => Math.abs(m2 - 22.86) < 0.1 ? "25 yd" : `${round3(m2, 2)} m`;
-function freestyleSection(c, t) {
-  if (!t) return "";
-  const pool = poolName(t.poolLengthM), labels = weekLabels(t.weeks.map((w) => w.week), c, true);
-  const lastI = t.weeks.reduce((m2, w, i) => w.n ? i : m2, 0), lastW = t.weeks[lastI];
-  const unit = lastW.partial && !c.stale ? "this week" : `week of ${dayLabel(lastW.week)}`;
-  const card2 = (id, title, what, pick2, fmt, pace = false) => {
-    const vals = t.weeks.map((w) => w.n ? pick2(w.n) : null), have = vals.filter((v) => v !== null);
-    const yMin = Math.max(0, Math.floor(Math.min(...have)) - 1);
-    let yMax = Math.ceil(Math.max(...have)) + 1;
-    if ((yMax - yMin) % 2) yMax++;
-    const ax = pace ? paceAxis(have) : { yMin, yMax, yTicks: [yMin, (yMin + yMax) / 2, yMax], tickFmt: String };
-    const { first: first2, last } = t;
-    const finding = first2 && last ? `First 4 weeks ${fmt(pick2(first2))}, last 4 weeks ${fmt(pick2(last))}.` + (id === "c-fr-swolf" ? ` Pace ${fmtPace(first2.pace100S)}, then ${fmtPace(last.pace100S)}.` : "") : "";
-    return withFinding(lineChart({
-      id,
-      title,
-      value: fmt(vals[lastI]),
-      unit,
-      pts: pace ? vals.map((v) => v === null ? null : -v) : vals,
-      tips: t.weeks.map((w, i) => `Week of ${dayLabel(w.week)}: ${vals[i] === null ? "not enough lengths" : `${fmt(vals[i])}, ${plural(w.lengths, "length")}`}`),
-      xLabels: labels,
-      yMin: ax.yMin,
-      yMax: ax.yMax,
-      yTicks: ax.yTicks,
-      tickFmt: ax.tickFmt,
-      legend: [{ cls: "k-line", text: what }],
-      table: { head: ["Week", title, "Lengths"], rows: t.weeks.map((w, i) => [dayLabel(w.week), vals[i] === null ? "\u2013" : fmt(vals[i]), w.lengths]) }
-    }), finding);
-  };
-  const one = (v) => String(round3(v, 1));
-  return `<h2>Freestyle in the ${esc3(pool)} pool</h2><div class="grid2">` + card2("c-fr-swolf", "SWOLF", "Seconds plus strokes for one length", (n) => n.swolf, one) + card2("c-fr-rate", "Stroke rate", "Strokes per minute, watch arm", (n) => n.strokeRate, one) + card2("c-fr-spl", "Strokes per length", "Strokes for one length, watch arm", (n) => n.strokesPerLength, one) + card2("c-fr-pace", "Freestyle pace", "Per 100 m, without rest", (n) => n.pace100S, fmtPace, true) + '</div><p class="hint">Freestyle only. Other strokes, drills and other pool lengths do not count.' + (t.leftOut > 0 ? ` ${plural(t.leftOut, "odd length")} left out.` : "") + " At the same pace, a lower SWOLF is better. A drill without the drill mode of the watch can still count.</p>";
+function swimSets(c, fr) {
+  const t = swimTrio(c.acts, (ids) => c.a.lengths(ids), c.asOf, c.zone);
+  if (!t && !fr) return "";
+  const fade = !t ? [] : fr && t.pool === fr.poolLengthM ? t.weeks : null;
+  return TRIO_CSS + (t ? "<h2>Swim pace, distance and heart rate</h2>" + trioChart(t, poolName(t.pool)) : "") + (fr ? `<h2>Freestyle technique in the ${esc3(poolName(fr.poolLengthM))} pool</h2>` + techniqueChart(fr, fade, fr.weeks[0].week, 7 * fr.weeks.length) + (fr.leftOut > 0 ? `<p class="hint">${plural(fr.leftOut, "odd length")} left out. A drill without the drill mode of the watch can still count.</p>` : "") : "");
 }
 function tiles(c, fr) {
-  const months = longestSwimByMonth(c.acts, c.asOf, c.zone, 6);
-  const best = months.reduce((m2, x) => x.hours !== null && (m2 === null || x.hours > m2) ? x.hours : m2, null);
+  const best = (sport) => longestSwimByMonth(c.acts, c.asOf, c.zone, 6, sport).reduce((m2, x) => x.hours !== null && (m2 === null || x.hours > m2) ? x.hours : m2, null);
+  const bestPool = best("swim_pool"), bestOpen = best("swim_open");
   const pool = c.acts.filter((x) => x.sport === "swim_pool" && x.startUtc >= addDays(c.asOf, -60));
   const st = strokeStats(c.acts, c.a.lengths(pool.map((x) => x.id)), c.asOf, c.zone);
   const bb = c.a.wellness(addDays(c.asOf, -2), c.asOf).map((w) => w.bodyBattery).filter((v) => v !== null).pop();
   const t = (label, big, note) => `<article class="card tile"><span>${esc3(label)}</span><b>${esc3(big)}</b><span>${esc3(note)}</span></article>`;
   const charted = fr !== null && (st === null || st.stroke === "freestyle");
   return '<div class="tiles">' + [
-    t("Longest swim, 6 months", best === null ? "\u2013" : fmtHM(best), best === null ? "No swims" : ""),
+    t("Longest pool swim, 6 months", bestPool === null ? "\u2013" : fmtHM(bestPool), bestPool === null ? "No pool swims" : ""),
+    ...bestOpen === null ? [] : [t("Longest open-water swim, 6 months", fmtHM(bestOpen), "")],
     ...charted ? [] : [
       st ? t("Stroke rate", `${round3(st.strokeRate)} /min`, `${st.stroke}, ${plural(st.lengths, "length")}`) : t("Stroke rate", "\u2013", "Not enough data"),
       st ? t(`Strokes per ${poolName(st.poolLengthM)}`, String(round3(st.strokesPerLength, 1)), `${st.stroke}, ${plural(st.lengths, "length")}`) : t("Strokes per length", "\u2013", "Not enough data")
@@ -63204,7 +63599,7 @@ function buildDashboard(c, written = {}) {
     body: '<div class="grid3">' + bodyGauge(c, { label: "HRV", unit: "ms", pick: "hrvMs", decimals: 0, concern: "below" }) + bodyGauge(c, { label: "Resting HR", unit: "bpm", pick: "restingHr", decimals: 0, concern: "above" }) + bodyGauge(c, { label: "Sleep", unit: "hours", pick: "sleepH", decimals: 1, concern: "below", needNights: 5 }) + "</div>",
     goal: goalHtml(c),
     readiness: readinessCard(c, written),
-    charts: '<div class="grid2">' + volumeChart(c) + longestChart(c) + loadChart(c) + paceChart2(c) + "</div>" + freestyleSection(c, fr) + coldCard(c),
+    charts: '<div class="grid2">' + volumeChart(c) + longestChart(c) + loadChart(c) + paceChart2(c) + "</div>" + swimSets(c, fr) + coldCard(c),
     tiles: tiles(c, fr)
   };
   return { html, text };
@@ -63389,15 +63784,15 @@ function startLivePages(render, version2 = () => "") {
       return;
     }
     const nonce = randomBytes2(16).toString("base64");
-    const head = { ...HEAD, "content-security-policy": `${HEAD["content-security-policy"]}; script-src 'nonce-${nonce}'; connect-src 'self'` };
+    const head2 = { ...HEAD, "content-security-policy": `${HEAD["content-security-policy"]}; script-src 'nonce-${nonce}'; connect-src 'self'` };
     const live2 = (html, v) => html.replace("</head>", () => `${liveScript(nonce, base, v)}
 </head>`);
     try {
       const v = version2(), body = live2(render(page2, base), v);
-      res.writeHead(200, head);
+      res.writeHead(200, head2);
       res.end(body);
     } catch {
-      res.writeHead(500, head);
+      res.writeHead(500, head2);
       res.end(live2('<!DOCTYPE html><html lang="en"><head><title>Coach</title></head><body><h1>The page is not ready. Ask your coach.</h1></body></html>', "not ready"));
     }
   });
@@ -63512,6 +63907,7 @@ var FIRST_RUN_NOTICE = "What you discuss with the coach and every published page
 var withSendoffText = (g2) => g2.sendoffs ? { ...g2, sendoffs: g2.sendoffs.map((o) => ({ ...o, sendoffSText: fmtDuration(o.sendoffS) })) } : g2;
 var DASHBOARD_OFF = "dashboard_auto_open_off";
 var DASHBOARD_TEXT_FOR = "dashboard_text_for";
+var REVIEW_TEXT_FOR = "review_text_for";
 var SESSION_GAP_MS = 30 * 6e4;
 function canAutoOpen(env = process.env) {
   return !(env.VITEST || env.NODE_ENV === "test" || env.CI || env.SSH_CONNECTION || env.COACH_DASHBOARD === "off");
@@ -63546,6 +63942,10 @@ function buildTools(root, deps = {}) {
     return "Sync with Garmin is running." + (done2.length ? ` Loaded: ${done2.join(" and ")}.` : "") + (left.length ? ` Left: ${left.join(" and ")}.` : "") + `${wait} This page updates by itself.`;
   };
   const writtenOf = (page2) => {
+    if (page2 === "review") {
+      const { a, r } = open2();
+      if (pickSwim(a.activities({}), r)?.id !== (r.setting(REVIEW_TEXT_FOR) ?? r.setting(REVIEW_PIN))) return {};
+    }
     try {
       return JSON.parse(open2().r.setting(`written:${page2}`) ?? "{}");
     } catch {
@@ -63920,17 +64320,30 @@ function buildTools(root, deps = {}) {
     render_page: async (args) => {
       const { page: page2, written, activity_id } = args;
       const stores = open2();
+      const pin = [REVIEW_PIN, REVIEW_PIN_NEWEST].map((k) => [k, stores.r.setting(k)]);
+      const textFor = stores.r.setting(REVIEW_TEXT_FOR) ?? stores.r.setting(REVIEW_PIN);
       if (page2 === "review") {
         const swims = swimsNewestFirst(stores.a.activities({}));
         const id = activity_id ?? swims[0]?.id;
         if (activity_id !== void 0 && !swims.some((a) => a.id === activity_id)) throw new Error("Unknown activity");
-        if (id !== void 0) stores.r.setSetting("review_activity", id);
+        if (id !== void 0) {
+          stores.r.setSetting(REVIEW_TEXT_FOR, textFor ?? "");
+          stores.r.setSetting(REVIEW_PIN, id);
+          stores.r.setSetting(REVIEW_PIN_NEWEST, swims[0].id);
+        }
       }
       const merged = { ...writtenOf(page2), ...written ?? {} };
-      const r = renderPage(root, page2, merged, /* @__PURE__ */ new Date(), stores);
+      let r;
+      try {
+        r = renderPage(root, page2, merged, /* @__PURE__ */ new Date(), stores);
+      } catch (e) {
+        if (page2 === "review") for (const [k, v] of pin) stores.r.setSetting(k, v ?? "");
+        throw e;
+      }
       if (written && Object.keys(written).length > 0) {
         stores.r.setSetting(`written:${page2}`, JSON.stringify(merged));
         if (page2 === "dashboard") stores.r.setSetting(DASHBOARD_TEXT_FOR, dashboardFacts());
+        if (page2 === "review") stores.r.setSetting(REVIEW_TEXT_FOR, stores.r.setting(REVIEW_PIN) ?? "");
       }
       return { path: r.path, bytes: r.bytes, written: merged, missing_written: r.missingWritten, address: stores.r.pageAddress(page2)?.url ?? null };
     },
@@ -64237,7 +64650,7 @@ var INPUT_SCHEMAS = {
   render_page: object({
     page: _enum(["dashboard", "profile", "review"]),
     written: record(string2(), string2()).optional().describe("Written fields, for example coach_view (max 120 characters)"),
-    activity_id: string2().optional().describe("Page review only: the swim to show. Default: the newest swim")
+    activity_id: string2().optional().describe("Page review only: the swim to show, until a newer swim arrives. Default: the newest swim")
   }),
   page_html: object({ page: _enum(["dashboard", "profile", "review"]).describe("Only when the publish-from-files tool cannot read the pages folder") }),
   set_page_address: object({ page: _enum(["dashboard", "profile", "review"]), slug: string2(), url: url().refine(isHttps, "The page address must start with https:") }),

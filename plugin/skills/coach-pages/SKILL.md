@@ -5,7 +5,7 @@ description: Use to render and publish the coach dashboard, profile and review p
 
 # Coach pages
 
-1. Call `render_page` with `page` (`dashboard`, `profile` or `review`) and `written`. A field you do not give keeps its stored text; the result lists the fields in `written`.
+1. Call `render_page` with `page` (`dashboard`, `profile` or `review`) and `written`. A field you do not give keeps its stored text (on `review`: only for the same swim); the result lists the fields in `written`.
 2. Written fields and limits (characters): `coach_view` 120 on the dashboard, `readiness_next` 120 on the dashboard (the next step toward the goal), `coach_view` 120 on the profile, `coach_view` 120 on the review (the last swim; render_page takes an optional `activity_id`), `next_time` 120 on the review (empty hides the line). A field over its limit is refused. A missing field shows "The coach has not written this yet."
 3. `status` opens the live dashboard once in each session. New numbers show by themselves, your words after `render_page`. Call `open_pages` only for a page that the athlete asks for. If the dashboard must not open by itself, pass `every_session: false`.
 4. Publish to claude.ai like this. The result holds `path` and maybe `address`.

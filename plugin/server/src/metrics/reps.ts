@@ -129,16 +129,73 @@ export function setsInOrder(reps: Rep[], minReps = MIN_SET_REPS): RepSet[] {
   return out.filter((g) => g.length >= minReps).map((g) => repSet(g[0]!.distanceM, g[0]!.stroke, g));
 }
 
+/** Coach judgement: up to this many equal reps read best side by side, not as a trend. */
+export const FEW_REPS = 3;
+/** Coach judgement: a pace jump of more than 10 % between two reps is a different swim, for example an easy 400 and then a test 400. */
+const PACE_JUMP = 0.1;
+/**
+ * Equal reps in a row, cut where the pace jumps and stays there. A slow build or fade stays one run.
+ * Four or more reps are cut only where both sides have two reps, so one odd rep never cuts them.
+ * With two or three reps, one very different rep is a swim of its own.
+ */
+function effortRuns(reps: Rep[]): Rep[][] {
+  const out: Rep[][] = [];
+  for (const run of repRuns(reps)) {
+    const side = run.length > FEW_REPS ? 2 : 1;
+    let cur: Rep[] = [];
+    run.forEach((r, i) => {
+      const prev = cur[cur.length - 1], next = run[i + 1];
+      if (prev && cur.length >= side && run.length - i >= side) {
+        const base = median(cur.slice(-5).map((x) => x.pace100S)) as number;
+        const off = (x: Rep) => (x.pace100S - base) / base, a = off(r);
+        const jumps = Math.abs(a) > PACE_JUMP && Math.abs(r.pace100S - prev.pace100S) / prev.pace100S > PACE_JUMP;
+        const stays = next ? Math.abs(off(next)) > PACE_JUMP && Math.sign(off(next)) === Math.sign(a) : true;
+        if (jumps && stays) { out.push(cur); cur = []; }
+      }
+      cur.push(r);
+    });
+    out.push(cur);
+  }
+  return out;
+}
+
+const metres = (g: Rep[]) => g.length * g[0]!.distanceM;
+const avgPace = (g: Rep[]) => mean(g.map((r) => r.pace100S)) ?? Infinity;
+/** The run with the most distance. With equal distance the faster run wins, because the easy one is often the warm-up. */
+const longest = (runs: Rep[][]) => runs.reduce<Rep[] | null>((top, g) =>
+  (!top || metres(g) > metres(top) || (metres(g) === metres(top) && avgPace(g) < avgPace(top)) ? g : top), null);
+
 /** Coach judgement: the main set is the run of consecutive equal reps with the most distance; two reps are enough to name it. */
 const MAIN_MIN_REPS = 2;
 export function mainSet(reps: Rep[]): RepSet | null {
-  const best = repRuns(reps).filter((g) => g.length >= MAIN_MIN_REPS)
-    .reduce<Rep[] | null>((top, g) => (!top || g.length * g[0]!.distanceM > top.length * top[0]!.distanceM ? g : top), null);
+  const best = longest(effortRuns(reps).filter((g) => g.length >= MAIN_MIN_REPS));
   return best && repSet(best[0]!.distanceM, best[0]!.stroke, best);
 }
 
+/** The splits with the full split distance. A short last part is too noisy to judge. */
+export const fullSplits = (rep: Rep) => (rep.splits ?? []).filter((x, _, all) => Math.abs(x.distanceM - all[0]!.distanceM) < 1);
+/** Coach judgement: a swim without any repeat shows its longest rep when it has at least this many splits. */
+const MIN_SINGLE_SPLITS = 3;
+/**
+ * One to three equal swims to show side by side, also when their paces differ a lot.
+ * The main set wins, unless these swims contain it or have more than twice its distance.
+ * Null when the main set has more reps, or when nothing is long enough to compare.
+ */
+export function fewReps(reps: Rep[]): Rep[] | null {
+  const main = mainSet(reps)?.reps ?? null;
+  const few = longest(repRuns(reps).filter((g) => g.length <= FEW_REPS && (g.length >= MAIN_MIN_REPS || fullSplits(g[0]!).length >= MIN_SINGLE_SPLITS)));
+  if (few && (!main || few.includes(main[0]!) || metres(few) > 2 * metres(main))) return few;
+  return main && main.length <= FEW_REPS ? main : null;
+}
+
+/** True when the reps are one set and every rep is near the middle pace, so one average and one send-off describe the set. */
+export const samePace = (reps: Rep[]): boolean => {
+  const mid = median(reps.map((r) => r.pace100S));
+  return mid !== null && effortRuns(reps).length === 1 && reps.every((r) => Math.abs(r.pace100S - mid) <= mid * PACE_JUMP);
+};
+
 export function repBlocks(reps: Rep[]): RepBlock[] {
-  return repRuns(reps).map((g) => ({ count: g.length, distanceM: g[0]!.distanceM, stroke: g[0]!.stroke, avgPace100S: mean(g.map((r) => r.pace100S)),
+  return effortRuns(reps).map((g) => ({ count: g.length, distanceM: g[0]!.distanceM, stroke: g[0]!.stroke, avgPace100S: mean(g.map((r) => r.pace100S)),
     restS: median(g.slice(0, -1).filter((r) => r.restAfterS !== null).map((r) => r.restAfterS as number)) }));
 }
 

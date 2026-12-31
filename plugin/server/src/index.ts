@@ -40,7 +40,7 @@ import { zoneOf } from './profile.js';
 import { isHttps } from './pages/context.js';
 import { setupSteps } from './pages/dashboard.js';
 import { renderPage } from './pages/render.js';
-import { swimsNewestFirst } from './pages/review.js';
+import { pickSwim, REVIEW_PIN, REVIEW_PIN_NEWEST, swimsNewestFirst } from './pages/review.js';
 import { startLivePages, TAB_GONE_MS, type LivePages } from './livepage.js';
 import { makeSyncJob, type SyncProgress } from './syncjob.js';
 import type { PageName } from './pages/engine.js';
@@ -71,6 +71,8 @@ export interface ToolDeps {
 
 const DASHBOARD_OFF = 'dashboard_auto_open_off';
 const DASHBOARD_TEXT_FOR = 'dashboard_text_for';
+/** The swim that the coach's words on the review page are about. */
+const REVIEW_TEXT_FOR = 'review_text_for';
 /** After this time without a tool call, the next call counts as a new session (Claude Desktop keeps one server for all chats). */
 const SESSION_GAP_MS = 30 * 60_000;
 
@@ -109,6 +111,11 @@ export function buildTools(root: string, deps: ToolDeps = {}): Record<string, To
     return 'Sync with Garmin is running.' + (done.length ? ` Loaded: ${done.join(' and ')}.` : '') + (left.length ? ` Left: ${left.join(' and ')}.` : '') + `${wait} This page updates by itself.`;
   };
   const writtenOf = (page: PageName): Record<string, string> => {
+    if (page === 'review') {
+      // Words about one swim never show on another swim. Older versions saved only the chosen swim.
+      const { a, r } = open();
+      if (pickSwim(a.activities({}), r)?.id !== (r.setting(REVIEW_TEXT_FOR) ?? r.setting(REVIEW_PIN))) return {};
+    }
     try { return JSON.parse(open().r.setting(`written:${page}`) ?? '{}') as Record<string, string>; } catch { return {}; }
   };
   const checkKey = async (key: string): Promise<KeyCheck> => {
@@ -431,18 +438,32 @@ export function buildTools(root: string, deps: ToolDeps = {}): Record<string, To
     render_page: async (args) => {
       const { page, written, activity_id } = args as { page: PageName; written?: Record<string, string>; activity_id?: string };
       const stores = open();
+      const pin = [REVIEW_PIN, REVIEW_PIN_NEWEST].map((k) => [k, stores.r.setting(k)] as const);
+      const textFor = stores.r.setting(REVIEW_TEXT_FOR) ?? stores.r.setting(REVIEW_PIN);
       if (page === 'review') {
         const swims = swimsNewestFirst(stores.a.activities({}));
         const id = activity_id ?? swims[0]?.id;
         if (activity_id !== undefined && !swims.some((a) => a.id === activity_id)) throw new Error('Unknown activity');
-        if (id !== undefined) stores.r.setSetting('review_activity', id);
+        if (id !== undefined) {
+          // Data from an older version: keep the owner of the words before the chosen swim changes.
+          stores.r.setSetting(REVIEW_TEXT_FOR, textFor ?? '');
+          stores.r.setSetting(REVIEW_PIN, id);
+          stores.r.setSetting(REVIEW_PIN_NEWEST, swims[0]!.id);
+        }
       }
       // A field not given keeps its stored text, so a render for new data never drops the coach's words.
+      // On the review page this is true only for the same swim.
       const merged = { ...writtenOf(page), ...(written ?? {}) };
-      const r = renderPage(root, page, merged, new Date(), stores);
+      let r: ReturnType<typeof renderPage>;
+      try { r = renderPage(root, page, merged, new Date(), stores); } catch (e) {
+        // A page that failed does not change which swim the live page shows.
+        if (page === 'review') for (const [k, v] of pin) stores.r.setSetting(k, v ?? '');
+        throw e;
+      }
       if (written && Object.keys(written).length > 0) {
         stores.r.setSetting(`written:${page}`, JSON.stringify(merged));
         if (page === 'dashboard') stores.r.setSetting(DASHBOARD_TEXT_FOR, dashboardFacts());
+        if (page === 'review') stores.r.setSetting(REVIEW_TEXT_FOR, stores.r.setting(REVIEW_PIN) ?? '');
       }
       return { path: r.path, bytes: r.bytes, written: merged, missing_written: r.missingWritten, address: stores.r.pageAddress(page)?.url ?? null };
     },
@@ -739,7 +760,7 @@ export const INPUT_SCHEMAS: Record<string, z.ZodObject<any>> = {
   render_page: z.object({
     page: z.enum(['dashboard', 'profile', 'review']),
     written: z.record(z.string(), z.string()).optional().describe('Written fields, for example coach_view (max 120 characters)'),
-    activity_id: z.string().optional().describe('Page review only: the swim to show. Default: the newest swim'),
+    activity_id: z.string().optional().describe('Page review only: the swim to show, until a newer swim arrives. Default: the newest swim'),
   }),
   page_html: z.object({ page: z.enum(['dashboard', 'profile', 'review']).describe('Only when the publish-from-files tool cannot read the pages folder') }),
   set_page_address: z.object({ page: z.enum(['dashboard', 'profile', 'review']), slug: z.string(), url: z.url().refine(isHttps, 'The page address must start with https:') }),
